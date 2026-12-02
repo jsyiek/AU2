@@ -1,6 +1,7 @@
 import contextlib
 import datetime
 import os
+import random
 import re
 import time
 import pathlib
@@ -8,6 +9,7 @@ from typing import Optional, List
 
 import inquirer
 import paramiko
+from jaraco.context import temp_dir
 
 from AU2 import BASE_WRITE_LOCATION
 from AU2.database.AssassinsDatabase import ASSASSINS_DATABASE
@@ -50,8 +52,9 @@ REMOTE_BACKUP_LOCATION = AU2_DATA_PATH / "backups"
 REMOTE_DATABASE_LOCATION = AU2_DATA_PATH / "databases"
 
 
-def remote_database_path(db: PersistentFile) -> pathlib.PurePosixPath:
-    return REMOTE_DATABASE_LOCATION / os.path.basename(db.WRITE_LOCATION)
+def remote_database_path(db: PersistentFile,
+                         directory: pathlib.PurePosixPath = REMOTE_DATABASE_LOCATION) -> pathlib.PurePosixPath:
+    return directory / os.path.basename(db.WRITE_LOCATION)
 
 
 EMAIL_TEMPLATE = """\
@@ -661,6 +664,24 @@ class SRCFPlugin(AbstractPlugin):
         sftp.remove(str(LOCK_FILE))
         return None, None
 
+    def _create_temp_upload_dir(self, sftp: paramiko.SFTPClient) -> pathlib.PurePosixPath:
+        """
+        Creates a temporary directory to upload databases into. This directory will be then moved to overwrite the
+        existing databases, so that either all or none of the .json files are uploaded; otherwise, it is possible for
+        the database to become corrupted.
+        """
+        # generate a temporary upload dir that doesn't exist
+        temp_upload_dir: pathlib.PurePosixPath
+        exists = True
+        while exists:
+            digits = str(random.random())[2:]
+            temp_upload_dir = AU2_DATA_PATH / f"{dt_to_timestamp(get_now_dt())}_{self.username}_{digits}"
+            exists = sftp.stat(temp_upload_dir)
+
+        self._makedirs(sftp, temp_upload_dir)
+        return temp_upload_dir
+
+
     def _publish_databases(self, sftp: paramiko.SFTPClient) -> bool:
         """
         Publishes all databases (as saved to file)
@@ -668,23 +689,37 @@ class SRCFPlugin(AbstractPlugin):
         Returns:
             bool: True if the databases uploaded correctly, False (or raises an exception) otherwise
         """
+
         lock_val = self._lock(sftp)
+
+        temp_upload_dir = self._create_temp_upload_dir(sftp)
+
         for database in UPLOAD_ORDER:
             localpath = database.WRITE_LOCATION
-            remotepath = remote_database_path(database)
+            remotepath = remote_database_path(database, temp_upload_dir)
 
-            self._log_to(sftp, PUBLISH_LOG, f"Trying to save {database}")
+            self._log_to(sftp, PUBLISH_LOG, f"Trying to save {remotepath}")
             sftp.put(localpath, str(remotepath))
-            self._log_to(sftp, PUBLISH_LOG, f"Saved {database}")
+            self._log_to(sftp, PUBLISH_LOG, f"Saved {remotepath}")
 
-        # after publishing, check the lock, to stop concurrent uploads
+        # get the remote timestamp whilest the gsd is in the temporary dir, to guarantee it is the one we just uploaded
+        new_timestamp = self._get_remote_gsd_timestamp(sftp, temp_upload_dir)
+
+        # check for upload clashes before effecting actual changes to the database...
         new_lock_val = self._read_lock_file(sftp, as_int=True)
         if lock_val != new_lock_val:
             print(f"[SRCFPlugin] ERROR: user {new_lock_val[0]} claimed the lock during upload.")
             return False
 
-        # now that the local GSD has been uploaded its timestamp should correspond to the remote GSD
-        new_timestamp = self._get_remote_gsd_timestamp(sftp)
+        # move the temporary dir, to actually complete the upload
+        self._log_to(sftp, PUBLISH_LOG, f"Trying to overwrite database with {temp_upload_dir}")
+        sftp.posix_rename(temp_upload_dir, REMOTE_DATABASE_LOCATION)
+        try:
+            self._log_to(sftp, PUBLISH_LOG, f"Overwrote database with {temp_upload_dir}")
+        except Exception as e:
+            """Don't let a logging error crash AU2 and prevent the timestamp being saved..."""
+
+        # at this point we know the database uploaded so store the timestamp locally
         GENERIC_STATE_DATABASE.last_uploaded = new_timestamp
         return True
 
@@ -759,9 +794,14 @@ class SRCFPlugin(AbstractPlugin):
             if db.endswith(".json"):
                 yield db
 
-    def _get_remote_gsd_timestamp(self, sftp: paramiko.SFTPClient) -> int:
-        """Returns the last modified timestamp of the remote GenericStateDatabase"""
-        gsd_stat = sftp.stat(str(remote_database_path(GENERIC_STATE_DATABASE)))
+    def _get_remote_gsd_timestamp(self, sftp: paramiko.SFTPClient,
+                                  directory: pathlib.PurePosixPath = REMOTE_DATABASE_LOCATION) -> int:
+        """
+        Returns the last modified timestamp of the remote GenericStateDatabase.
+        Can specify a temporary upload directory so that when uploading we use the timestamp of the file we actually
+        uploaded, in the rare case of concurrent uploads.
+        """
+        gsd_stat = sftp.stat(str(remote_database_path(GENERIC_STATE_DATABASE, directory)))
         return gsd_stat.st_mtime
 
     def _download_databases(self, sftp: paramiko.SFTPClient):
