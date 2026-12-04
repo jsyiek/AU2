@@ -15,7 +15,7 @@ from AU2.html_components.SimpleComponents.Label import Label
 from AU2.html_components.SimpleComponents.SelectorList import SelectorList
 from AU2.html_components.SimpleComponents.Table import Table
 from AU2.html_components.SpecialComponents.TeamsEditor import TeamsEditor
-from AU2.plugins.AbstractPlugin import AbstractPlugin, AttributePairTableRow, DangerousConfigExport, Export
+from AU2.plugins.AbstractPlugin import AbstractPlugin, AttributePairTableRow, DangerousExport, Export
 from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.custom_plugins.SRCFPlugin import Email
 
@@ -221,46 +221,48 @@ class TargetingPlugin(AbstractPlugin):
                 "Targeting -> Graph Diagnostics",
                 self.ask_debug_graph,
                 self.answer_debug_graph,
-                category="Debug",
-            )
-        ]
-
-        self.config_exports = [
-            DangerousConfigExport(
+                categories=("Debug", "Targeting"),
+            ),
+            # 'config' exports
+            DangerousExport(
                 "targeting_set_player_seeds",
                 "Targeting Graph -> Set player seeds",
                 self.ask_set_seeds,
                 self.answer_set_seeds,
-                self.danger_explanation
+                self.danger_explanation,
+                categories=("Targeting",),
             ),
-            DangerousConfigExport(
+            DangerousExport(
                 "targeting_set_teams",
                 "Targeting Graph -> Set teams",
                 self.ask_set_teams,
                 self.answer_set_teams,
-                self.danger_explanation
+                self.danger_explanation,
+                categories=("Targeting",),
             ),
-            DangerousConfigExport(
+            DangerousExport(
                 "targeting_set_random_seed",
                 "Targeting Graph -> Set random seed",
                 self.ask_set_random_seed,
                 self.answer_set_random_seed,
-                self.danger_explanation
+                self.danger_explanation,
+                categories=("Targeting",),
             ),
-            # TODO: DebugConfigExports only accessible in 'developer mode'
-            DangerousConfigExport(
+            DangerousExport(
                 "targeting_disable_initial_seeding",
                 "Targeting Graph -> Seed only for updates",
                 self.ask_set_initial_seeding,
                 self.answer_set_initial_seeding,
-                self.danger_explanation
+                self.danger_explanation,
+                categories=("Debug",),
             ),
-            DangerousConfigExport(
+            DangerousExport(
                 "targeting_set_advanced_params",
                 "Targeting Graph -> Advanced parameters",
                 self.ask_set_targeting_params,
                 self.answer_set_targeting_params,
-                self.danger_explanation
+                self.danger_explanation,
+                categories=("Debug",),
             ),
         ]
 

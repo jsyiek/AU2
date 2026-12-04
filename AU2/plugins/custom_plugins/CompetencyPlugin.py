@@ -22,8 +22,7 @@ from AU2.html_components.SimpleComponents.OptionalDatetimeEntry import OptionalD
 from AU2.html_components.SimpleComponents.SelectorList import SelectorList
 from AU2.html_components.SimpleComponents.Table import Table
 from AU2.html_components.SimpleComponents.NamedSmallTextbox import NamedSmallTextbox
-from AU2.plugins.AbstractPlugin import AbstractPlugin, ConfigExport, Export, DangerousConfigExport, \
-    AttributePairTableRow, NavbarEntry
+from AU2.plugins.AbstractPlugin import AbstractPlugin, DangerousExport, Export, AttributePairTableRow, NavbarEntry
 from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.constants import WEBPAGE_WRITE_LOCATION
 from AU2.plugins.custom_plugins.SRCFPlugin import Email
@@ -199,41 +198,44 @@ class CompetencyPlugin(AbstractPlugin):
                 display_name="Competency -> Show deadlines",
                 ask=self.ask_show_inco_deadlines,
                 answer=self.answer_show_inco_deadlines,
-                category="Debug",
+                categories=("Debug", "Competency"),
             ),
             Export(
                 identifier="competency_plugin_gigabolt",
                 display_name="Gigabolt",
                 ask=self.gigabolt_ask,
                 answer=self.gigabolt_answer,
-            )
-        ]
-
-        self.config_exports = [
-            ConfigExport(
+                categories=("Competency", "Events"),
+            ),
+            # 'config' exports
+            Export(
                 identifier="competency_plugin_update_competency_defaults",
                 display_name="Competency -> Update Default Extension",
                 ask=self.set_default_competency_deadline_ask,
-                answer=self.set_default_competency_deadline_answer
+                answer=self.set_default_competency_deadline_answer,
+                categories=("Competency",),
             ),
-            DangerousConfigExport(
+            DangerousExport(
                 identifier="CompetencyPlugin_auto_competency",
                 display_name="Competency -> Change Auto Competency",
                 ask=self.ask_auto_competency,
                 answer=self.answer_auto_competency,
-                danger_explanation=self.auto_competency_danger_explanation
+                categories=("Competency",),
+                danger_explanation=self.auto_competency_danger_explanation,
             ),
-            ConfigExport(
+            Export(
                 identifier="CompetencyPlugin_attempt_tracking",
                 display_name="Competency -> Toggle Attempt Tracking",
                 ask=self.ask_toggle_attempt_tracking,
-                answer=self.answer_toggle_attempt_tracking
+                answer=self.answer_toggle_attempt_tracking,
+                categories=("Competency",),
             ),
-            ConfigExport(
+            Export(
                 identifier="CompetencyPlugin_first_incobash",
                 display_name="Competency -> Set First Incobash",
                 ask=self.ask_first_incobash,
-                answer=self.answer_first_incobash
+                answer=self.answer_first_incobash,
+                categories=("Competency",),
             )
         ]
 

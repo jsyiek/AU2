@@ -33,14 +33,14 @@ class LocalBackupPlugin(AbstractPlugin):
                 display_name="Create Local Backup",
                 ask=self.ask_backup,
                 answer=self.answer_backup,
-                category="Backups",
+                categories=("Backups",),
             ),
             Export(
                 identifier="local_backup_restore_backup",
                 display_name="Restore Local Backup",
                 ask=self.ask_restore_backup,
                 answer=self.answer_restore_backup,
-                category="Backups"
+                categories=("Backups",)
             )
         ]
 

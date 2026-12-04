@@ -35,14 +35,14 @@ class PlayerImporterPlugin(AbstractPlugin):
                 display_name="Import players from CSV file",
                 ask=self.ask_read_assassins_csv,
                 answer=self.answer_read_assassins_csv,
-                category="Import players",
+                categories=("Assassins",),
             ),
             Export(
                 identifier="player_importer_google_sheets",
                 display_name="Import players from Google Sheets",
                 ask=self.ask_read_assassins_gsheets,
                 answer=self.answer_read_assassins_gsheets,
-                category="Import players",
+                categories=("Assassins",),
             )
         ]
 

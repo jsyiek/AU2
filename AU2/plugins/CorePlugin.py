@@ -13,7 +13,6 @@ from AU2.database.model.database_utils import refresh_databases
 from AU2.html_components import HTMLComponent
 from AU2.html_components.SimpleComponents.Table import Table
 from AU2.html_components.SpecialComponents.EditablePseudonymList import EditablePseudonymList, PseudonymData
-from AU2.html_components.SpecialComponents.ConfigOptionsList import ConfigOptionsList
 from AU2.html_components.DependentComponents.AssassinDependentReportEntry import AssassinDependentReportEntry
 from AU2.html_components.DependentComponents.AssassinPseudonymPair import AssassinPseudonymPair
 from AU2.html_components.SpecialComponents.DigitsChallenge import DigitsChallenge
@@ -32,7 +31,7 @@ from AU2.html_components.SimpleComponents.NamedSmallTextbox import NamedSmallTex
 from AU2.html_components.SimpleComponents.SelectorList import SelectorList
 from AU2.html_components.SimpleComponents.HtmlEntry import HtmlEntry
 from AU2.plugins import CUSTOM_PLUGINS_DIR
-from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, ConfigExport, HookedExport, AttributePairTableRow
+from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, HookedExport, AttributePairTableRow
 from AU2.plugins.AvailablePlugins import __PluginMap
 from AU2.plugins.constants import COLLEGES, HEADLINE_TRUNCATION_CUTOFF, WATER_STATUSES
 from AU2.plugins.sanity_checks import SANITY_CHECKS
@@ -164,7 +163,7 @@ class CorePlugin(AbstractPlugin):
                 "Assassin -> Create",
                 self.ask_core_plugin_create_assassin,
                 self.answer_core_plugin_create_assassin,
-                category="Assassins",
+                categories=("Assassins",),
             ),
             Export(
                 "core_assassin_update_assassin",
@@ -172,7 +171,7 @@ class CorePlugin(AbstractPlugin):
                 self.ask_core_plugin_update_assassin,
                 self.answer_core_plugin_update_assassin,
                 ((lambda: ASSASSINS_DATABASE.get_identifiers()),),
-                category="Assassins",
+                categories=("Assassins",),
             ),
             Export(
                 "core_assassin_update_pseudonyms",
@@ -180,21 +179,21 @@ class CorePlugin(AbstractPlugin):
                 self.ask_core_plugin_update_pseudonyms,
                 self.answer_core_plugin_update_pseudonyms,
                 (ASSASSINS_DATABASE.get_identifiers,),
-                category="Assassins",
+                categories=("Assassins",),
             ),
             Export(
                 "core_assassin_summary",
                 "Assassin -> Summary",
                 self.ask_core_plugin_summary_assassin,
                 self.answer_core_plugin_summary_assassin,
-                category="Assassins",
+                categories=("Assassins",),
             ),
             Export(
                 "core_event_create_event",
                 "Event -> Create",
                 self.ask_core_plugin_create_event,
                 self.answer_core_plugin_create_event,
-                category="Events",
+                categories=("Events",),
             ),
             Export(
                 "core_event_delete_event",
@@ -202,14 +201,14 @@ class CorePlugin(AbstractPlugin):
                 self.ask_core_plugin_delete_event,
                 self.answer_core_plugin_delete_event,
                 (self.gather_events,),
-                category="Events",
+                categories=("Events",),
             ),
             Export(
                 "core_event_status",
                 "Event -> Summary",
                 self.ask_core_plugin_summary_event,
                 self.answer_core_plugin_summary_event,
-                category="Events",
+                categories=("Events",),
             ),
             Export(
                 "core_event_update_event",
@@ -217,7 +216,7 @@ class CorePlugin(AbstractPlugin):
                 self.ask_core_plugin_update_event,
                 self.answer_core_plugin_update_event,
                 (self.gather_events,),
-                category="Events",
+                categories=("Events",),
             ),
             Export(
                 "core_event_update_reports",
@@ -225,11 +224,11 @@ class CorePlugin(AbstractPlugin):
                 self.ask_core_plugin_update_reports,
                 self.answer_core_plugin_update_reports,
                 (self.gather_events,),
-                category="Events",
+                categories=("Events",),
             ),
             Export(
                 self.PLUGIN_ENABLE_EXPORT,
-                "Plugin config -> Enable/disable plugins",
+                "Plugins",
                 self.ask_core_plugin_update_config,
                 self.answer_core_plugin_update_config
             ),
@@ -240,17 +239,11 @@ class CorePlugin(AbstractPlugin):
                 self.answer_generate_pages
             ),
             Export(
-                self.CONFIG_PARAMETER_EXPORT,
-                "Plugin config -> Plugin-specific parameters",
-                self.ask_config,
-                self.answer_config,
-                (self.gather_config_options,)
-            ),
-            Export(
                 identifier="core_plugin_reset_database",
                 display_name="Reset Database",
                 ask=self.ask_reset_database,
-                answer=self.answer_reset_database
+                answer=self.answer_reset_database,
+                categories=("Debug",),
             ),
             Export(
                 identifier="core_plugin_setup_game",
@@ -258,7 +251,36 @@ class CorePlugin(AbstractPlugin):
                 ask=self.ask_setup_game,
                 answer=self.answer_setup_game,
                 options_functions=(self.gather_game_types,)
-            )
+            ),
+            # 'config' exports
+            Export(
+                "core_plugin_set_game_start",
+                "CorePlugin -> Set game start",
+                self.ask_set_game_start,
+                self.answer_set_game_start,
+                categories=("Misc. Config",),
+            ),
+            Export(
+                "core_plugin_set_game_end",
+                "CorePlugin -> Set game end",
+                self.ask_set_game_end,
+                self.answer_set_game_end,
+                categories=("Misc. Config",),
+            ),
+            Export(
+                "core_plugin_set_allow_html",
+                "CorePlugin -> Allow/disallow HTML",
+                self.ask_set_html_allowed,
+                self.answer_set_html_allowed,
+                categories=("Misc. Config",),
+            ),
+            Export(
+                "core_plugin_suppress_exports",
+                "CorePlugin -> Hide menu options",
+                self.ask_suppress_exports,
+                self.answer_suppress_exports,
+                categories=("Misc. Config",),
+            ),
         ]
 
         self.hooks = {
@@ -270,42 +292,9 @@ class CorePlugin(AbstractPlugin):
                 plugin_name=self.identifier,
                 identifier=self.hooks["hide_assassins"],
                 display_name="Assassins -> Hide",
-                category="Assassins",
+                categories=("Assassins", "Debug"),
                 producer=lambda x: None,
                 call_order=HookedExport.LAST
-            )
-        ]
-
-        self.config_exports = [
-            ConfigExport(
-                "core_plugin_set_game_start",
-                "CorePlugin -> Set game start",
-                self.ask_set_game_start,
-                self.answer_set_game_start
-            ),
-            ConfigExport(
-                "core_plugin_set_game_end",
-                "CorePlugin -> Set game end",
-                self.ask_set_game_end,
-                self.answer_set_game_end
-            ),
-            ConfigExport(
-                "core_plugin_set_allow_html",
-                "CorePlugin -> Allow/disallow HTML",
-                self.ask_set_html_allowed,
-                self.answer_set_html_allowed
-            ),
-            ConfigExport(
-                "core_plugin_suppress_exports",
-                "CorePlugin -> Hide menu options",
-                self.ask_suppress_exports,
-                self.answer_suppress_exports
-            ),
-            ConfigExport(
-                "core_plugin_reorder_exports",
-                "CorePlugin -> Pin menu options",
-                self.ask_reorder_exports,
-                self.answer_reorder_exports
             )
         ]
 
@@ -543,17 +532,24 @@ class CorePlugin(AbstractPlugin):
             *self.answer_set_html_allowed(htmlResponse),
         ]
 
-    def get_export_categories(self, include_suppressed: bool = False) -> Dict[str, List[Export]]:
+    def get_export_categories(self,
+                              include_suppressed: bool = False) -> (Dict[str, Export | List[Export]], List[Export]):
         """
-        Returns a mapping export category -> list of exports, getting exports from all plugins, including hooked exports
+        Returns a mapping export category -> list of exports, and a list of uncategorised exports, getting exports from
+        all plugins, including hooked exports.
         """
         exports = self.get_all_exports(include_suppressed)
         categories = {}
+        uncategorised = []
         for export in exports:
-            category = export.category or export.display_name
-            categories.setdefault(category, []).append(export)
+            empty = True
+            for category in export.categories:
+                categories.setdefault(category, []).append(export)
+                empty = False
+            if empty:
+                uncategorised.append(export)
 
-        return categories
+        return categories, uncategorised
 
     def get_all_exports(self, include_suppressed: bool = False) -> List[Export]:
         """
@@ -586,7 +582,7 @@ class CorePlugin(AbstractPlugin):
                                 call_first=call_first,
                                 hook_owner=identifier
                             ),
-                        category=hooked_export.category
+                        categories=hooked_export.categories
                     )
                 )
 
@@ -626,39 +622,6 @@ class CorePlugin(AbstractPlugin):
             current_suppression.discard(exp_id)
 
         GENERIC_STATE_DATABASE.arb_state.setdefault("CorePlugin", {})["suppressed_exports"] = list(current_suppression)
-        return [Label("[CORE] Success!")]
-
-    def ask_reorder_exports(self) -> List[HTMLComponent]:
-        """
-        Config option to re-order how Exports are displayed in the main menu.
-        Currently it is only possible to 'pin' certain exports, but this is purely a frontend issue:
-        each export is assigned a different "priority" value and they are sorted based on this.
-        With the current 'pinning' interface, these take values 0 and 1 only.
-        """
-        export_name_id_pairs = [(export.display_name, export.identifier) for export in self.get_all_exports()]
-        default_priorities = GENERIC_STATE_DATABASE.arb_state.get("CorePlugin", {}).get("export_priorities", {})
-        default_pinned = [export_id for export_id, priority in default_priorities.items() if priority > 0]
-        return [
-            SelectorList(
-                identifier=self.config_html_ids["Pinned Exports"],
-                title="Choose menu items to pin to the top of the main menu",
-                defaults=default_pinned,
-                options=export_name_id_pairs
-            )
-        ]
-
-    def answer_reorder_exports(self, htmlResponse: dict[str, Any]) -> List[HTMLComponent]:
-        pinned_exports = set(htmlResponse[self.config_html_ids["Pinned Exports"]])
-        # leave any hidden/unloaded exports' priorities intact,
-        # and keep any priorities that are not 0 or 1 intact if they prioritise the correct exports
-        # (this is for forwards-compatibility)
-        current_priorities = GENERIC_STATE_DATABASE.arb_state.setdefault("CorePlugin", {}).setdefault("export_priorities", {})
-        for e in self.get_all_exports():
-            old_prio = current_priorities.get(e.identifier, 0)
-            if e.identifier not in pinned_exports and old_prio > 0:
-                current_priorities[e.identifier] = 0
-            elif e.identifier in pinned_exports and old_prio <= 0:
-                current_priorities[e.identifier] = 1
         return [Label("[CORE] Success!")]
 
     def ask_core_plugin_create_assassin(self):
@@ -945,52 +908,6 @@ class CorePlugin(AbstractPlugin):
             components += PLUGINS.plugins[hook_owner].on_hook_respond(hook, htmlResponse, data)
 
         return components
-
-    def gather_config_options(self) -> ConfigOptionsList:
-        """
-        Gathers the name of all ConfigExports from all plugins, and returns a ConfigOptionsList
-        """
-        config_options = [c for p in PLUGINS for c in p.config_exports]
-        config_options.sort(key=lambda c: c.display_name)
-        return ConfigOptionsList(identifier="config_option",
-                                 title="",
-                                 config_options=config_options)
-
-    def ask_config(self, config_option: ConfigExport):
-        """
-        Opens the menu for a chosen config option
-        """
-        if isinstance(config_option, ConfigExport):
-            return [
-                HiddenTextbox(
-                    identifier=self.identifier + "_config",
-                    default=config_option.identifier
-                )
-            ] + config_option.ask()
-        else:
-            return [
-                HiddenTextbox(
-                    identifier=self.identifier + "_config",
-                    default=""
-                )
-            ]
-
-    def answer_config(self, htmlResponse):
-        all_config_exports = []
-        for p in PLUGINS:
-            all_config_exports += p.config_exports
-
-        config_identifier = htmlResponse[self.identifier + "_config"]
-
-        config: ConfigExport
-        for c in all_config_exports:
-            if c.identifier == config_identifier:
-                config = c
-                break
-        else:
-            return []
-
-        return config.answer(htmlResponse)
 
     def ask_reset_database(self) -> List[HTMLComponent]:
         return [

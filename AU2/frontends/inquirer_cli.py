@@ -53,10 +53,9 @@ from AU2.html_components.SimpleComponents.SelectorList import SelectorList
 from AU2.html_components.SpecialComponents.DigitsChallenge import DigitsChallenge
 from AU2.html_components.SpecialComponents.EditablePseudonymList import EditablePseudonymList, PseudonymData, \
     ListUpdates
-from AU2.html_components.SpecialComponents.ConfigOptionsList import ConfigOptionsList
 from AU2.html_components.SpecialComponents.EditablePseudonymList import EditablePseudonymList, ListUpdates, PseudonymData
 from AU2.html_components.SpecialComponents.TeamsEditor import TeamsEditor
-from AU2.plugins.AbstractPlugin import Export, DangerousConfigExport
+from AU2.plugins.AbstractPlugin import DangerousExport, Export
 from AU2.plugins.CorePlugin import PLUGINS, CorePlugin
 from AU2.plugins.util.date_utils import get_now_dt, DATETIME_FORMAT
 from AU2.plugins.util.game import escape_format_braces, soft_escape
@@ -964,27 +963,6 @@ def render(html_component, dependency_context={}):
             ]
             return inquirer_prompt_with_abort(q)
 
-    elif isinstance(html_component, ConfigOptionsList):
-        # render dangerous config exports in red
-        choices = [("\033[31m" + c.display_name + "\033[0m", c)
-                   if isinstance(c, DangerousConfigExport) and c.danger_explanation()
-                   else (c.display_name, c)
-                   for c in html_component.config_options]
-        selection = inquirer.list_input(
-                message=escape_format_braces(html_component.title),
-                choices=["*EXIT*"] + choices
-        )
-        if selection == "*EXIT*":
-            raise KeyboardInterrupt
-
-        if isinstance(selection, DangerousConfigExport):
-            if explanation := selection.danger_explanation():
-                print(explanation)
-                if not render(DigitsChallenge("c", "Type {digits} to access this config option"))["c"]:
-                    raise KeyboardInterrupt
-
-        return {html_component.identifier: selection}
-
     elif isinstance(html_component, DigitsChallenge):
         retry = True
         while retry:
@@ -1056,9 +1034,6 @@ def replace_overrides(component_list: List[HTMLComponent], existing_overrides={}
             final.append(component)
     return final
 
-def is_uncategorised_export(category_exports: List[Export]) -> bool:
-    return len(category_exports) == 1 and not category_exports[0].category
-
 def main():
     # this fixes rendering of ANSI codes in old Windows terminals
     # if it fails we don't want it to cause a crash though
@@ -1075,12 +1050,23 @@ def main():
     while True:
         core_plugin: CorePlugin = PLUGINS["CorePlugin"]
 
-        categories = core_plugin.get_export_categories()
+        categories, uncategorised = core_plugin.get_export_categories()
+
+        # note: inquirer Lists let you have any arbitrary type as the return value. In particular, we can have the
+        #       Export itself as the return value when a standalone export is selected. We could also do this for the
+        #       list of exports belonging to a category, but because a *new* list object is created by
+        #       core_plugin.get_export_categories() each time it runs, we couldn't use the value as the `default`.
+        #       Hence why in that case we use the name of the category and get the Exports from `categories`!
+        #       The ">" at the end of the category names is to indicate to the user that they are categories rather
+        #       than standalone exports.
         options = [
-            (f"{cat}" + ("" if is_uncategorised_export(exps) else " >"), cat)
-             for cat, exps in categories.items()
+            (f"{cat} >", cat) for cat, exps in sorted(categories.items(), key=lambda t: t[0])
+        ] + [
+            (f"\033[31m{exp.display_name}\033[0m" if isinstance(exp, DangerousExport) and exp.danger_explanation()
+             else exp.display_name,
+             exp) for exp in uncategorised
         ]
-        options.sort(key=lambda t: t[0].lower())
+
         q = [inquirer.List(name="cat", message="Select mode",
                            choices=exit_option + options,
                            default=category)]
@@ -1094,52 +1080,58 @@ def main():
             print("Have a good day!")
             exit()
 
-        exports = categories[category]
+        if isinstance(category, Export):
+            exp = category
 
-        try:
-            if is_uncategorised_export(exports):
-                exp = exports[0]
-            else:
+        else:
+            exports = categories[category]
+            try:
+                choices = exit_option + [
+                    (f"\033[31m{e.display_name}\033[0m" if isinstance(e, DangerousExport) and e.danger_explanation()
+                     else e.display_name,
+                     e) for e in exports
+                ]
                 q = [inquirer.List(name="mode", message="Select mode",
-                                   choices=exit_option + [(e.display_name, e) for e in exports])]
+                                   choices=choices)]
                 exp: Optional[Export] = inquirer_prompt_with_abort(q)["mode"]
-        except KeyboardInterrupt:
-            exp = exit_val
-        if exp == exit_val:
-            continue
+            except KeyboardInterrupt:
+                exp = exit_val
+            if exp == exit_val:
+                # when selecting the export in a category, 'Exit' should just put us back on the main menu, not quit AU2
+                continue
 
         exp: Export
 
+        if isinstance(exp, DangerousExport):
+            if explanation := exp.danger_explanation():
+                print(explanation)
+                if not render(DigitsChallenge("c", "Type {digits} to access this config option"))["c"]:
+                    # TODO: this puts us back on the main menu, but should it put us back in the category where relevant?
+                    continue
+
         params = []
-        kwargs = {}
         abort = False
         for f in exp.options_functions:
             options = f(*params)
-            fallback = isinstance(options, list)
-            if fallback:
-                options = InputWithDropDown(identifier="options",
-                                            title="",
-                                            options=["*EXIT*"] + options)
             try:
-                result = render(options)
+                result = render(InputWithDropDown(identifier="options",
+                                            title="",
+                                            options=["*EXIT*"] + options))
             except KeyboardInterrupt:
                 abort = True
                 break
 
-            if fallback:
-                selection = result["options"]
-                abort = selection == "*EXIT*"
-                if abort:
-                    break
-                params.append(selection)
-            else:
-                kwargs.update(result)
+            selection = result["options"]
+            abort = selection == "*EXIT*"
+            if abort:
+                break
+            params.append(selection)
 
         if abort:
             continue
 
         inp = {}
-        components = exp.ask(*params, **kwargs)
+        components = exp.ask(*params)
         components = replace_overrides(components)
         components = merge_dependency(components)
         iteration = 0

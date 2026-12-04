@@ -89,7 +89,7 @@ class BountyPlugin(AbstractPlugin):
                 "Add bounty",
                 self.ask_create_bounty,
                 self.answer_set_bounty,
-                category="Bounties"
+                categories=("Bounties"),
             ),
             Export(
                 "bounty_update_bounty",
@@ -97,7 +97,7 @@ class BountyPlugin(AbstractPlugin):
                 self.ask_update_bounty,
                 self.answer_set_bounty,
                 (self.get_bounty_ids,),
-                category="Bounties",
+                categories=("Bounties",),
             )
         ]
 

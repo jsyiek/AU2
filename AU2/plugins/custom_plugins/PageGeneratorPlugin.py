@@ -9,7 +9,7 @@ from AU2.html_components import HTMLComponent
 from AU2.html_components.SimpleComponents.Checkbox import Checkbox
 from AU2.html_components.SimpleComponents.FloatEntry import FloatEntry
 from AU2.html_components.SimpleComponents.Label import Label
-from AU2.plugins.AbstractPlugin import AbstractPlugin, ConfigExport, NavbarEntry
+from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, NavbarEntry
 from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.util.render_utils import Chapter, default_page_allocator, DEFAULT_REAL_NAME_BRIGHTNESS, \
     generate_news_pages, get_real_name_brightness, set_real_name_brightness
@@ -33,14 +33,13 @@ class PageGeneratorPlugin(AbstractPlugin):
             "Duel Page?": "duel_page",
         }
 
-        self.exports = []
-
-        self.config_exports = [
-            ConfigExport(
+        self.exports = [
+            Export(
                 "page_generator_plugin_real_name_brightness",
                 "PageGeneratorPlugin -> Adjust brightness of real names on news pages",
                 self.ask_set_real_name_brightness,
-                self.answer_set_real_name_brightness
+                self.answer_set_real_name_brightness,
+                categories=("Misc. Config",),
             ),
         ]
 
