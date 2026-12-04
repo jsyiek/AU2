@@ -261,9 +261,11 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "may_week_crews_summary",
-                "May Week -> Teams Summary",
+                "May Week Teams Summary",
                 self.ask_teams_summary,
-                self.answer_teams_summary
+                self.answer_teams_summary,
+                # TODO: also include in Assassins category?
+                category="May Week",
             )
         ]
 

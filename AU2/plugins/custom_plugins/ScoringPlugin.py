@@ -294,7 +294,9 @@ class ScoringPlugin(AbstractPlugin):
                 "Scoring -> Set bonuses",
                 self.ask_set_bonuses,
                 self.answer_set_bonuses,
-                (self.gather_assassins_and_bonuses,)
+                (self.gather_assassins_and_bonuses,),
+                # TODO: change to 'categories', since would make sense to include in an 'open season category'
+                category="Assassins"
             ),
         ]
 

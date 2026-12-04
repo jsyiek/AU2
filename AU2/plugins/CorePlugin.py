@@ -163,60 +163,69 @@ class CorePlugin(AbstractPlugin):
                 "core_assassin_create_assassin",
                 "Assassin -> Create",
                 self.ask_core_plugin_create_assassin,
-                self.answer_core_plugin_create_assassin
+                self.answer_core_plugin_create_assassin,
+                category="Assassins",
             ),
             Export(
                 "core_assassin_update_assassin",
                 "Assassin -> Update",
                 self.ask_core_plugin_update_assassin,
                 self.answer_core_plugin_update_assassin,
-                ((lambda: ASSASSINS_DATABASE.get_identifiers()),)
+                ((lambda: ASSASSINS_DATABASE.get_identifiers()),),
+                category="Assassins",
             ),
             Export(
                 "core_assassin_update_pseudonyms",
                 "Assassin -> Update Pseudonyms",
                 self.ask_core_plugin_update_pseudonyms,
                 self.answer_core_plugin_update_pseudonyms,
-                (ASSASSINS_DATABASE.get_identifiers,)
+                (ASSASSINS_DATABASE.get_identifiers,),
+                category="Assassins",
             ),
             Export(
                 "core_assassin_summary",
                 "Assassin -> Summary",
                 self.ask_core_plugin_summary_assassin,
-                self.answer_core_plugin_summary_assassin
+                self.answer_core_plugin_summary_assassin,
+                category="Assassins",
             ),
             Export(
                 "core_event_create_event",
                 "Event -> Create",
                 self.ask_core_plugin_create_event,
-                self.answer_core_plugin_create_event
+                self.answer_core_plugin_create_event,
+                category="Events",
             ),
             Export(
                 "core_event_delete_event",
                 "Event -> Delete",
                 self.ask_core_plugin_delete_event,
                 self.answer_core_plugin_delete_event,
-                (self.gather_events,)
+                (self.gather_events,),
+                category="Events",
             ),
             Export(
                 "core_event_status",
                 "Event -> Summary",
                 self.ask_core_plugin_summary_event,
-                self.answer_core_plugin_summary_event
+                self.answer_core_plugin_summary_event,
+                category="Events",
             ),
             Export(
                 "core_event_update_event",
                 "Event -> Update",
                 self.ask_core_plugin_update_event,
                 self.answer_core_plugin_update_event,
-                (self.gather_events,)
+                (self.gather_events,),
+                category="Events",
             ),
             Export(
                 "core_event_update_reports",
                 "Event -> Update Reports",
                 self.ask_core_plugin_update_reports,
                 self.answer_core_plugin_update_reports,
-                (self.gather_events,)
+                (self.gather_events,),
+                category="Events",
             ),
             Export(
                 self.PLUGIN_ENABLE_EXPORT,
@@ -260,7 +269,8 @@ class CorePlugin(AbstractPlugin):
             HookedExport(
                 plugin_name=self.identifier,
                 identifier=self.hooks["hide_assassins"],
-                display_name="Assassin -> Hide",
+                display_name="Assassins -> Hide",
+                category="Assassins",
                 producer=lambda x: None,
                 call_order=HookedExport.LAST
             )
@@ -533,6 +543,18 @@ class CorePlugin(AbstractPlugin):
             *self.answer_set_html_allowed(htmlResponse),
         ]
 
+    def get_export_categories(self, include_suppressed: bool = False) -> Dict[str, List[Export]]:
+        """
+        Returns a mapping export category -> list of exports, getting exports from all plugins, including hooked exports
+        """
+        exports = self.get_all_exports(include_suppressed)
+        categories = {}
+        for export in exports:
+            category = export.category or export.display_name
+            categories.setdefault(category, []).append(export)
+
+        return categories
+
     def get_all_exports(self, include_suppressed: bool = False) -> List[Export]:
         """
         Returns all exports from all plugins, including prepared hooked exports, sorted by display name
@@ -563,7 +585,8 @@ class CorePlugin(AbstractPlugin):
                                 data=producer_function(htmlResponse),
                                 call_first=call_first,
                                 hook_owner=identifier
-                            )
+                            ),
+                        category=hooked_export.category
                     )
                 )
 

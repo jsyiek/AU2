@@ -77,7 +77,8 @@ class CityWatchPlugin(AbstractPlugin):
                 "Assassin -> Resurrect as City Watch",
                 self.ask_resurrect_as_city_watch,
                 self.answer_resurrect_as_city_watch,
-                (self.gather_dead_full_players,)
+                (self.gather_dead_full_players,),
+                category="Assassins"
             ),
         ]
 

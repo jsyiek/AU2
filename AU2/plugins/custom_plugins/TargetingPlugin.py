@@ -221,6 +221,7 @@ class TargetingPlugin(AbstractPlugin):
                 "Targeting -> Graph Diagnostics",
                 self.ask_debug_graph,
                 self.answer_debug_graph,
+                category="Debug",
             )
         ]
 

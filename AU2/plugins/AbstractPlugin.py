@@ -18,11 +18,13 @@ class Export:
                          List[Union[str, Tuple[str, Any]]],
                          HTMLComponent
                      ]
-                 ]] = tuple()):
+                 ]] = tuple(),
+                 category: str = ""
+                 ):
         """
         Args:
-            identifier: internal identifier for the callback
-            display_name: html-visible display name
+            identifier (str): internal identifier for the callback
+            display_name (str): html-visible display name
             ask: function that generates a list of HTML components
             answer: function that takes a dictionary of arg -> str and actions the output
             options_functions: tuple of functions each returning either a HTMLComponent or a list of options;
@@ -32,6 +34,8 @@ class Export:
                 If a list is returned then we fall back to rendering a selection from the options in that list, and the
                 result is passed as a positional argument to subsequent functions in the tuple as well as the `ask`
                 function.
+            group (str, optional): name of the category to put this export under. If the default value of "", the
+                export will be given its own entry in the main menu.
 
         """
         self.identifier = identifier
@@ -39,6 +43,7 @@ class Export:
         self.ask = ask
         self.answer = answer
         self.options_functions = options_functions
+        self.category = category
 
 
 DEFAULT_DCE_EXPLANATION = "This config option is dangerous to modify after a game has started."
@@ -88,7 +93,8 @@ class HookedExport:
     FIRST = True
     LAST = False
 
-    def __init__(self, plugin_name: str, identifier: str, display_name: str, producer, call_order: bool=FIRST):
+    def __init__(self, plugin_name: str, identifier: str, display_name: str, producer, call_order: bool=FIRST,
+                 category: str = ""):
         """
         :param plugin_name: name of the plugin (self-explanatory)
         :param identifier: internal identifier for the callback
@@ -108,6 +114,7 @@ class HookedExport:
         self.identifier = identifier
         self.producer = producer
         self.call_first = call_order
+        self.category = category
 
 
 AttributePairTableRow = Tuple[str, str]

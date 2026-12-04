@@ -29,17 +29,20 @@ class PlayerImporterPlugin(AbstractPlugin):
         self.expected_columns = ["real_name", "pseudonym", "pronouns", "email", "college", "address", "water_status", "notes", "is_city_watch"]
 
         self.exports = [
+            # TODO: refactor into one export, considering code is reused anyway!!
             Export(
                 identifier="player_importer_import_players",
                 display_name="Import players from CSV file",
                 ask=self.ask_read_assassins_csv,
                 answer=self.answer_read_assassins_csv,
+                category="Import players",
             ),
             Export(
                 identifier="player_importer_google_sheets",
                 display_name="Import players from Google Sheets",
                 ask=self.ask_read_assassins_gsheets,
                 answer=self.answer_read_assassins_gsheets,
+                category="Import players",
             )
         ]
 

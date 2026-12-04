@@ -198,13 +198,14 @@ class CompetencyPlugin(AbstractPlugin):
                 identifier="competency_plugin_show_deadlines",
                 display_name="Competency -> Show deadlines",
                 ask=self.ask_show_inco_deadlines,
-                answer=self.answer_show_inco_deadlines
+                answer=self.answer_show_inco_deadlines,
+                category="Debug",
             ),
             Export(
                 identifier="competency_plugin_gigabolt",
-                display_name="Competency -> Gigabolt",
+                display_name="Gigabolt",
                 ask=self.gigabolt_ask,
-                answer=self.gigabolt_answer
+                answer=self.gigabolt_answer,
             )
         ]
 

@@ -1056,6 +1056,8 @@ def replace_overrides(component_list: List[HTMLComponent], existing_overrides={}
             final.append(component)
     return final
 
+def is_uncategorised_export(category_exports: List[Export]) -> bool:
+    return len(category_exports) == 1 and not category_exports[0].category
 
 def main():
     # this fixes rendering of ANSI codes in old Windows terminals
@@ -1066,20 +1068,45 @@ def main():
     except:
         pass
 
+    exit_val = None
+    exit_option: List[Tuple[str, Optional[Export]]] = [("Exit", exit_val)]
+    category = exit_val
+
     while True:
         core_plugin: CorePlugin = PLUGINS["CorePlugin"]
-        exports = core_plugin.get_all_exports()
-        exit_val = None
-        exit_option: List[Tuple[str, Optional[Export]]] = [("Exit", exit_val)]
-        q = [inquirer.List(name="mode", message="Select mode",
-                           choices=exit_option + [(e.display_name, e) for e in exports])]
+
+        categories = core_plugin.get_export_categories()
+        options = [
+            (f"{cat}" + ("" if is_uncategorised_export(exps) else " >"), cat)
+             for cat, exps in categories.items()
+        ]
+        options.sort(key=lambda t: t[0].lower())
+        q = [inquirer.List(name="cat", message="Select mode",
+                           choices=exit_option + options,
+                           default=category)]
+
         try:
-            exp: Optional[Export] = inquirer_prompt_with_abort(q)["mode"]
+            category = inquirer_prompt_with_abort(q)["cat"]
+        except KeyboardInterrupt:
+            category = exit_val
+
+        if category == exit_val:
+            print("Have a good day!")
+            exit()
+
+        exports = categories[category]
+
+        try:
+            if is_uncategorised_export(exports):
+                exp = exports[0]
+            else:
+                q = [inquirer.List(name="mode", message="Select mode",
+                                   choices=exit_option + [(e.display_name, e) for e in exports])]
+                exp: Optional[Export] = inquirer_prompt_with_abort(q)["mode"]
         except KeyboardInterrupt:
             exp = exit_val
         if exp == exit_val:
-            print("Have a good day!")
-            exit()
+            continue
 
         exp: Export
 

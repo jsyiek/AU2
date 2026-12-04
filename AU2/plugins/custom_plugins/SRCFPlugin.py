@@ -155,13 +155,16 @@ class SRCFPlugin(AbstractPlugin):
                 "srcf_plugin_remote_backup",
                 "SRCF -> Remote backup",
                 self.ask_backup,
-                self.answer_backup
+                self.answer_backup,
+                # TODO: also put in SRCF category?
+                category="Backups",
             ),
             Export(
                 "srcf_plugin_restore_backup",
                 "SRCF -> Restore remote backup",
                 self.ask_restore_backup,
-                self.answer_restore_backup
+                self.answer_restore_backup,
+                category="Backups",
             ),
             Export(
                 "srcf_plugin_manual_sync",
