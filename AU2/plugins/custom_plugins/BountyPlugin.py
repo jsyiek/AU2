@@ -86,16 +86,18 @@ class BountyPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "bounty_add_bounty",
-                "Bounties -> Add bounty",
+                "Add bounty",
                 self.ask_create_bounty,
-                self.answer_set_bounty
+                self.answer_set_bounty,
+                categories=("Bounties"),
             ),
             Export(
                 "bounty_update_bounty",
-                "Bounties -> Update bounty",
+                "Update bounty",
                 self.ask_update_bounty,
                 self.answer_set_bounty,
-                (self.get_bounty_ids,)
+                (self.get_bounty_ids,),
+                categories=("Bounties",),
             )
         ]
 

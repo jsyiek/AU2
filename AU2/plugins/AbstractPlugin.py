@@ -1,4 +1,4 @@
-from typing import Any, Callable, List, NamedTuple, Tuple, Type, TypeVar, Union
+from typing import Any, Callable, Collection, List, NamedTuple, Tuple, Type, TypeVar, Union
 
 from AU2.database.model import Assassin, Event
 from AU2.database.GenericStateDatabase import GENERIC_STATE_DATABASE
@@ -12,72 +12,47 @@ class Export:
     """
 
     def __init__(self, identifier: str, display_name: str, ask, answer,
-                 options_functions: Tuple[Callable[
-                     [...],
-                     Union[
-                         List[Union[str, Tuple[str, Any]]],
-                         HTMLComponent
-                     ]
-                 ]] = tuple()):
+                 options_functions: Tuple[Callable[[...], List[Union[str, Tuple[str, Any]]]]] = tuple(),
+                 categories: Collection[str] = ()
+                 ):
         """
         Args:
-            identifier: internal identifier for the callback
-            display_name: html-visible display name
+            identifier (str): internal identifier for the callback
+            display_name (str): html-visible display name
             ask: function that generates a list of HTML components
             answer: function that takes a dictionary of arg -> str and actions the output
-            options_functions: tuple of functions each returning either a HTMLComponent or a list of options;
-                The functions are executed in the order that they appear in this tuple. If a HTMLComponent is returned,
-                this will be rendered, and the result passed as a keyword argument based on the identifier to subsequent
-                functions in the tuple as well as the `ask` function.
-                If a list is returned then we fall back to rendering a selection from the options in that list, and the
-                result is passed as a positional argument to subsequent functions in the tuple as well as the `ask`
-                function.
-
+            options_functions: tuple of functions each returning a list of initial options. Each selected option will be
+                passed as a positional argument to `ask`.
+            categories (Collection[str]): categories to group the export under. If empty, the Export will be displayed
+                individually on the main menu.
         """
         self.identifier = identifier
         self.display_name = display_name
         self.ask = ask
         self.answer = answer
         self.options_functions = options_functions
+        self.categories = categories
 
 
 DEFAULT_DCE_EXPLANATION = "This config option is dangerous to modify after a game has started."
 
-
-class ConfigExport(Export):
+class DangerousExport(Export):
     """
-    Represents a callback for a configuration parameter.
-    """
-
-    def __init__(self, identifier: str, display_name: str, ask, answer):
-        """
-        Unlike Export, this bans the options function as there are only two stages to Config.
-
-        :param identifier: internal identifier for the callback
-        :param display_name: html-visible display name
-        :param ask: function that generates a list of HTML components
-        :param answer: function that takes a dictionary of arg -> str and actions the output
-
-        """
-        super().__init__(
-            identifier,
-            display_name,
-            ask,
-            answer
-        )
-
-
-class DangerousConfigExport(ConfigExport):
-    """
-    Represents a config export which shouldn't be changed while a game is in progress
-    This is signalled to the user by colouring the option red
+    Represents an export (typically for config) that shouldn't be used while a game is in progress.
+    This is signalled to the user by colouring the option red.
     """
     def __init__(self, identifier: str, display_name: str, ask, answer,
-                 danger_explanation: Callable[[], str] = lambda: DEFAULT_DCE_EXPLANATION):
+                 options_functions: Tuple[Callable[[...], List[Union[str, Tuple[str, Any]]]]] = tuple(),
+                 danger_explanation: Callable[[], str] = lambda: DEFAULT_DCE_EXPLANATION,
+                 categories: Collection[str] = ()):
+        """
+        Args:
+            As `Export`, plus
+            danger_explanation (Callable[[], str]): a function producing an explanation for why the Export is dangerous,
+                or "" if it is currently not dangerous (e.g. when emails have not been sent out).
+        """
         self.danger_explanation = danger_explanation
-        super().__init__(identifier, display_name, ask, answer)
-
-
+        super().__init__(identifier, display_name, ask, answer, options_functions, categories)
 
 
 class HookedExport:
@@ -88,7 +63,8 @@ class HookedExport:
     FIRST = True
     LAST = False
 
-    def __init__(self, plugin_name: str, identifier: str, display_name: str, producer, call_order: bool=FIRST):
+    def __init__(self, plugin_name: str, identifier: str, display_name: str, producer, call_order: bool=FIRST,
+                 categories: Collection[str] = ()):
         """
         :param plugin_name: name of the plugin (self-explanatory)
         :param identifier: internal identifier for the callback
@@ -108,11 +84,11 @@ class HookedExport:
         self.identifier = identifier
         self.producer = producer
         self.call_first = call_order
+        self.categories = categories
 
 
 AttributePairTableRow = Tuple[str, str]
 NavbarEntry = NamedTuple("NavbarEntry", (("url", str), ("display", str), ("position", float)))
-
 
 
 class AbstractPlugin:
@@ -120,9 +96,6 @@ class AbstractPlugin:
         # unique identifier for the plugin
         self.identifier = identifier
         self.exports: List[Export] = []
-
-        # for config parameters
-        self.config_exports: List[ConfigExport] = []
 
         # for functions that require cross-plugin cooperation
         self.hooked_exports: List[HookedExport] = []
@@ -240,14 +213,14 @@ class AbstractPlugin:
     def on_request_setup_game(self, game_type: str) -> List[HTMLComponent]:
         """
         Walk through config options. Generally this method should call the `ask` functions of important
-        `ConfigExport`s of this plugin and return the results concatenated together.
+        config options of this plugin and return the results concatenated together.
         Make sure that all the components have unique identifiers.
         """
         return []
 
     def on_setup_game(self, htmlResponse) -> List[HTMLComponent]:
         """
-        Effect config options. Generally this method should call the `answer` functions of the same `ConfigExport`s
+        Effect config options. Generally this method should call the `answer` functions of the same config options
         called by `on_request_setup_game` above, passing `htmlResponse` to each, then returning the results concatenated
         together.
         """

@@ -7,6 +7,7 @@ from typing import List, Optional
 from AU2.database.AssassinsDatabase import ASSASSINS_DATABASE
 from AU2.database.model import Assassin
 from AU2.html_components import HTMLComponent
+from AU2.html_components.SimpleComponents.HiddenTextbox import HiddenTextbox
 from AU2.html_components.SimpleComponents.Label import Label
 from AU2.html_components.SimpleComponents.NamedSmallTextbox import NamedSmallTextbox
 from AU2.html_components.SimpleComponents.PathEntry import PathEntry
@@ -23,25 +24,44 @@ class PlayerImporterPlugin(AbstractPlugin):
         super().__init__("PlayerImporterPlugin")
         self.html_ids = {
             "CSV Path": self.identifier + "_csv",
-            "GSheets URL": self.identifier + "_gsheet_url"
+            "GSheets URL": self.identifier + "_gsheet_url",
+            "Import Type": self.identifier + "_source_type",
         }
 
         self.expected_columns = ["real_name", "pseudonym", "pronouns", "email", "college", "address", "water_status", "notes", "is_city_watch"]
 
+        self.import_sources = [("Import from Google Sheets", "gsheets"), ("Import from .csv file", "csv")]
+
         self.exports = [
             Export(
                 identifier="player_importer_import_players",
-                display_name="Import players from CSV file",
-                ask=self.ask_read_assassins_csv,
-                answer=self.answer_read_assassins_csv,
+                display_name="Import players",
+                ask=self.ask_read_assassins,
+                answer=self.answer_read_assassins,
+                options_functions=(lambda: self.import_sources,),
+                categories=("Assassins",),
             ),
-            Export(
-                identifier="player_importer_google_sheets",
-                display_name="Import players from Google Sheets",
-                ask=self.ask_read_assassins_gsheets,
-                answer=self.answer_read_assassins_gsheets,
-            )
         ]
+
+    def ask_read_assassins(self, import_source: str) -> List[HTMLComponent]:
+        hidden = [HiddenTextbox(self.html_ids["Import Type"], import_source)]
+        match import_source:
+            case "gsheets":
+                return self.ask_read_assassins_gsheets() + hidden
+            case "csv":
+                return  self.ask_read_assassins_csv() + hidden
+            case _:
+                return hidden
+
+    def answer_read_assassins(self, html_response) -> List[HTMLComponent]:
+        import_source = html_response[self.html_ids["Import Type"]]
+        match import_source:
+            case "gsheets":
+                return self.answer_read_assassins_gsheets(html_response)
+            case "csv":
+                return self.answer_read_assassins_csv(html_response)
+            case _:
+                return [Label("[IMPORTER] [ERROR] Invalid import method.")]
 
     def required_fields_explanation(self) -> List[HTMLComponent]:
         return [
@@ -68,7 +88,7 @@ class PlayerImporterPlugin(AbstractPlugin):
             ),
         ] + self.required_fields_explanation() + [
             NamedSmallTextbox(
-                title="Answer anything to this textbox to confirm you've read what is said above.",
+                title="Answer anything to this textbox to confirm you've read what is said above",
                 identifier="doesntmatter"
             ),
             PathEntry(
@@ -180,7 +200,7 @@ class PlayerImporterPlugin(AbstractPlugin):
                 title="After AU2 has imported players you can set the sheet to private again."
             ),
             NamedSmallTextbox(
-                title="Answer anything to this textbox to confirm you've read what is said above.",
+                title="Answer anything to this textbox to confirm you've read what is said above",
                 identifier="doesntmatter"
             ),
             NamedSmallTextbox(
