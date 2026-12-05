@@ -73,7 +73,7 @@ class UIConfigPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "uiconfig_toggle_changes",
-                "UI Config -> Toggle UI options",
+                "Toggle UI options",
                 self.ask_toggle_parameters,
                 self.answer_toggle_parameters,
                 categories=("Misc. Config",),

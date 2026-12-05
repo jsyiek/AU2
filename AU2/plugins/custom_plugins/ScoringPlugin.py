@@ -291,7 +291,7 @@ class ScoringPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "scoring_set_bonuses",
-                "Scoring -> Set bonuses",
+                "Set bonus points",
                 self.ask_set_bonuses,
                 self.answer_set_bonuses,
                 (self.gather_assassins_and_bonuses,),
@@ -300,28 +300,28 @@ class ScoringPlugin(AbstractPlugin):
             # 'config' exports
             Export(
                 "scoring_start_open_season",
-                "Scoring -> Set Open Season start",
+                "Set Open Season start",
                 self.ask_start_open_season,
                 self.answer_start_open_season,
                 categories=("Open Season",),
             ),
             Export(
                 "scoring_set_formula",
-                "Scoring -> Set formula",
+                "Set Open Season scoring formula",
                 self.ask_set_formula,
                 self.answer_set_formula,
                 categories=("Open Season",),
             ),
             Export(
                 "scoring_kill_graph_config",
-                "Scoring -> Configure kill graph visualiser",
+                "Configure kill graph visualiser",
                 self.ask_set_killtree_config,
                 self.answer_set_killtree_config,
                 categories=("Misc. Config",),
             ),
             Export(
                 "scoring_duel_conditions",
-                "Scoring -> Set duel eligibility conditions",
+                "Set duel eligibility conditions",
                 self.ask_set_duel_conditions,
                 self.answer_set_duel_conditions,
                 categories=("Open Season",),

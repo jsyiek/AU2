@@ -218,7 +218,7 @@ class TargetingPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "targeting_debug_graph",
-                "Targeting -> Graph Diagnostics",
+                "Targeting graph diagnostics",
                 self.ask_debug_graph,
                 self.answer_debug_graph,
                 categories=("Debug", "Targeting"),
@@ -226,7 +226,7 @@ class TargetingPlugin(AbstractPlugin):
             # 'config' exports
             DangerousExport(
                 "targeting_set_player_seeds",
-                "Targeting Graph -> Set player seeds",
+                "Set player seeds for targeting graph",
                 self.ask_set_seeds,
                 self.answer_set_seeds,
                 self.danger_explanation,
@@ -234,7 +234,7 @@ class TargetingPlugin(AbstractPlugin):
             ),
             DangerousExport(
                 "targeting_set_teams",
-                "Targeting Graph -> Set teams",
+                "Set teams for targeting graph",
                 self.ask_set_teams,
                 self.answer_set_teams,
                 self.danger_explanation,
@@ -242,7 +242,7 @@ class TargetingPlugin(AbstractPlugin):
             ),
             DangerousExport(
                 "targeting_set_random_seed",
-                "Targeting Graph -> Set random seed",
+                "Set random seed for targeting graph",
                 self.ask_set_random_seed,
                 self.answer_set_random_seed,
                 self.danger_explanation,
@@ -250,7 +250,7 @@ class TargetingPlugin(AbstractPlugin):
             ),
             DangerousExport(
                 "targeting_disable_initial_seeding",
-                "Targeting Graph -> Seed only for updates",
+                "Seed targeting graph only for updates",
                 self.ask_set_initial_seeding,
                 self.answer_set_initial_seeding,
                 self.danger_explanation,
@@ -258,7 +258,7 @@ class TargetingPlugin(AbstractPlugin):
             ),
             DangerousExport(
                 "targeting_set_advanced_params",
-                "Targeting Graph -> Advanced parameters",
+                "Advanced targeting graph parameters",
                 self.ask_set_targeting_params,
                 self.answer_set_targeting_params,
                 self.danger_explanation,

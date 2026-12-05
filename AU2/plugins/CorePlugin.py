@@ -160,14 +160,14 @@ class CorePlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "core_assassin_create_assassin",
-                "Assassin -> Create",
+                "Create Assassin",
                 self.ask_core_plugin_create_assassin,
                 self.answer_core_plugin_create_assassin,
                 categories=("Assassins",),
             ),
             Export(
                 "core_assassin_update_assassin",
-                "Assassin -> Update",
+                "Assassin Update",
                 self.ask_core_plugin_update_assassin,
                 self.answer_core_plugin_update_assassin,
                 ((lambda: ASSASSINS_DATABASE.get_identifiers()),),
@@ -175,7 +175,7 @@ class CorePlugin(AbstractPlugin):
             ),
             Export(
                 "core_assassin_update_pseudonyms",
-                "Assassin -> Update Pseudonyms",
+                "Assassin Pseudonyms Update",
                 self.ask_core_plugin_update_pseudonyms,
                 self.answer_core_plugin_update_pseudonyms,
                 (ASSASSINS_DATABASE.get_identifiers,),
@@ -183,21 +183,21 @@ class CorePlugin(AbstractPlugin):
             ),
             Export(
                 "core_assassin_summary",
-                "Assassin -> Summary",
+                "Assassin Summary",
                 self.ask_core_plugin_summary_assassin,
                 self.answer_core_plugin_summary_assassin,
                 categories=("Assassins",),
             ),
             Export(
                 "core_event_create_event",
-                "Event -> Create",
+                "Create Event",
                 self.ask_core_plugin_create_event,
                 self.answer_core_plugin_create_event,
                 categories=("Events",),
             ),
             Export(
                 "core_event_delete_event",
-                "Event -> Delete",
+                "Delete Event",
                 self.ask_core_plugin_delete_event,
                 self.answer_core_plugin_delete_event,
                 (self.gather_events,),
@@ -205,14 +205,14 @@ class CorePlugin(AbstractPlugin):
             ),
             Export(
                 "core_event_status",
-                "Event -> Summary",
+                "Event Summary",
                 self.ask_core_plugin_summary_event,
                 self.answer_core_plugin_summary_event,
                 categories=("Events",),
             ),
             Export(
                 "core_event_update_event",
-                "Event -> Update",
+                "Event Update",
                 self.ask_core_plugin_update_event,
                 self.answer_core_plugin_update_event,
                 (self.gather_events,),
@@ -220,7 +220,7 @@ class CorePlugin(AbstractPlugin):
             ),
             Export(
                 "core_event_update_reports",
-                "Event -> Update Reports",
+                "Event Reports Update",
                 self.ask_core_plugin_update_reports,
                 self.answer_core_plugin_update_reports,
                 (self.gather_events,),
@@ -255,28 +255,28 @@ class CorePlugin(AbstractPlugin):
             # 'config' exports
             Export(
                 "core_plugin_set_game_start",
-                "CorePlugin -> Set game start",
+                "Set Game Start",
                 self.ask_set_game_start,
                 self.answer_set_game_start,
                 categories=("Misc. Config",),
             ),
             Export(
                 "core_plugin_set_game_end",
-                "CorePlugin -> Set game end",
+                "Set Game End",
                 self.ask_set_game_end,
                 self.answer_set_game_end,
                 categories=("Misc. Config",),
             ),
             Export(
                 "core_plugin_set_allow_html",
-                "CorePlugin -> Allow/disallow HTML",
+                "Allow/disallow HTML in Reports",
                 self.ask_set_html_allowed,
                 self.answer_set_html_allowed,
                 categories=("Misc. Config",),
             ),
             Export(
                 "core_plugin_suppress_exports",
-                "CorePlugin -> Hide menu options",
+                "Hide menu options",
                 self.ask_suppress_exports,
                 self.answer_suppress_exports,
                 categories=("Misc. Config",),
@@ -291,7 +291,7 @@ class CorePlugin(AbstractPlugin):
             HookedExport(
                 plugin_name=self.identifier,
                 identifier=self.hooks["hide_assassins"],
-                display_name="Assassins -> Hide",
+                display_name="Hide/Unhide Assassins",
                 categories=("Assassins", "Debug"),
                 producer=lambda x: None,
                 call_order=HookedExport.LAST

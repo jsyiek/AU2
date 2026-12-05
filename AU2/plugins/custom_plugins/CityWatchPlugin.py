@@ -74,7 +74,7 @@ class CityWatchPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "city_watch_plugin_assassin_to_city_watch",
-                "Assassin -> Resurrect as City Watch",
+                "Resurrect as City Watch",
                 self.ask_resurrect_as_city_watch,
                 self.answer_resurrect_as_city_watch,
                 (self.gather_dead_full_players,),
@@ -83,21 +83,21 @@ class CityWatchPlugin(AbstractPlugin):
             # 'config' exports
             Export(
                 identifier="city_watch_plugin_set_ranks",
-                display_name="City Watch -> Set Ranks",
+                display_name="Set City Watch Ranks",
                 ask=self.ask_set_ranks,
                 answer=self.answer_set_ranks,
                 categories=("City Watch",),
             ),
             Export(
                 identifier="city_watch_plugin_select_options",
-                display_name="City Watch -> Select Ranking options",
+                display_name="Select City Watch Ranking options",
                 ask=self.ask_select_options,
                 answer=self.answer_select_options,
                 categories=("City Watch",),
             ),
             Export(
                 identifier="city_watch_plugin_set_special_ranks",
-                display_name="City Watch -> Set Umpire(s)/Commander(s) of the Watch",
+                display_name="Set Umpire(s)/Commander(s) of the Watch",
                 ask=self.ask_set_special_ranks,
                 answer=self.answer_set_special_ranks,
                 categories=("City Watch", "Assassins"),

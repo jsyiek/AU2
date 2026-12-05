@@ -261,7 +261,7 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "may_week_crews_summary",
-                "May Week -> Teams Summary",
+                "May Week Teams Summary",
                 self.ask_teams_summary,
                 self.answer_teams_summary,
                 categories=("May Week","Assassins"),
@@ -269,42 +269,42 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
             # 'config' exports
             Export(
                 identifier="may_week_set_gimmicks",
-                display_name="May Week -> Enable/disable MW gimmicks",
+                display_name="Enable/disable May Week gimmicks",
                 ask=self.ask_set_gimmicks,
                 answer=self.answer_set_gimmicks,
                 categories=("May Week",),
             ),
             Export(
                 identifier="may_week_set_team_names",
-                display_name="May Week -> Rename Teams",
+                display_name="Rename May Week Teams",
                 ask=self.ask_name_teams,
                 answer=self.answer_name_teams,
                 categories=("May Week",),
             ),
             Export(
                 identifier="may_week_enable_multiplier_team_sharing",
-                display_name="May Week -> Enable/disable multiplier team sharing",
+                display_name="Enable/disable multiplier team sharing",
                 ask=self.ask_enable_multiplier_team_sharing,
                 answer=self.answer_enable_multiplier_team_sharing,
                 categories=("May Week",),
             ),
             Export(
                 identifier="may_week_config_perm_points",
-                display_name="May Week -> Configure Permanent Points",
+                display_name="Configure Permanent Points",
                 ask=self.ask_config_perm_points,
                 answer=self.answer_config_perm_points,
                 categories=("May Week",),
             ),
             Export(
                 identifier="may_week_cosmetics",
-                display_name="May Week -> Tweak Cosmetics",
+                display_name="Tweak May Week Cosmetics",
                 ask=self.ask_tweak_cosmetics,
                 answer=self.answer_tweak_cosmetics,
                 categories=("May Week",),
             ),
             Export(
                 identifier="may_week_scoring_parameters",
-                display_name="May Week -> Set Scoring Parameters",
+                display_name="Set May Week Scoring Parameters",
                 ask=self.ask_set_scoring_params,
                 answer=self.answer_set_scoring_params,
                 categories=("May Week",),

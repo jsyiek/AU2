@@ -36,7 +36,7 @@ class PageGeneratorPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "page_generator_plugin_real_name_brightness",
-                "PageGeneratorPlugin -> Adjust brightness of real names on news pages",
+                "Adjust brightness of real names on news pages",
                 self.ask_set_real_name_brightness,
                 self.answer_set_real_name_brightness,
                 categories=("Misc. Config",),

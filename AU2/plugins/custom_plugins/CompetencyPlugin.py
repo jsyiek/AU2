@@ -195,7 +195,7 @@ class CompetencyPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 identifier="competency_plugin_show_deadlines",
-                display_name="Competency -> Show deadlines",
+                display_name="Show Competency Deadlines",
                 ask=self.ask_show_inco_deadlines,
                 answer=self.answer_show_inco_deadlines,
                 categories=("Debug", "Competency"),
@@ -210,14 +210,14 @@ class CompetencyPlugin(AbstractPlugin):
             # 'config' exports
             Export(
                 identifier="competency_plugin_update_competency_defaults",
-                display_name="Competency -> Update Default Extension",
+                display_name="Update Default Competency Extension",
                 ask=self.set_default_competency_deadline_ask,
                 answer=self.set_default_competency_deadline_answer,
                 categories=("Competency",),
             ),
             DangerousExport(
                 identifier="CompetencyPlugin_auto_competency",
-                display_name="Competency -> Change Auto Competency",
+                display_name="Change Auto Competency",
                 ask=self.ask_auto_competency,
                 answer=self.answer_auto_competency,
                 categories=("Competency",),
@@ -225,14 +225,14 @@ class CompetencyPlugin(AbstractPlugin):
             ),
             Export(
                 identifier="CompetencyPlugin_attempt_tracking",
-                display_name="Competency -> Toggle Attempt Tracking",
+                display_name="Toggle Attempt Tracking",
                 ask=self.ask_toggle_attempt_tracking,
                 answer=self.answer_toggle_attempt_tracking,
                 categories=("Competency",),
             ),
             Export(
                 identifier="CompetencyPlugin_first_incobash",
-                display_name="Competency -> Set First Incobash",
+                display_name="Set first Incobash",
                 ask=self.ask_first_incobash,
                 answer=self.answer_first_incobash,
                 categories=("Competency",),
@@ -388,7 +388,7 @@ class CompetencyPlugin(AbstractPlugin):
             Label("Below you can set the date of the first incobash, which will prevent the incompetents list being "
                   "published before this."),
             OptionalDatetimeEntry(self.html_ids["First Incobash"],
-                                  "Enter date and time of the (first) incobash",
+                                  "Enter date and time of the (first) Incobash",
                                   timestamp_to_dt(GENERIC_STATE_DATABASE.arb_state.get(self.plugin_state["FIRST INCOBASH"]))),
         ]
 
@@ -396,8 +396,8 @@ class CompetencyPlugin(AbstractPlugin):
         first_incobash = html_response[self.html_ids["First Incobash"]]
         GENERIC_STATE_DATABASE.arb_state[self.plugin_state["FIRST INCOBASH"]] = dt_to_timestamp(first_incobash)
         return [Label(
-            f"[COMPETENCY] First incobash set to {datetime.datetime.strftime(first_incobash, DATETIME_FORMAT)}"
-            if first_incobash else "[COMPETENCY] No first incobash set."
+            f"[COMPETENCY] First Incobash set to {datetime.datetime.strftime(first_incobash, DATETIME_FORMAT)}"
+            if first_incobash else "[COMPETENCY] No first Incobash set."
         )]
 
     def on_hook_respond(self, hook: str, htmlResponse, data) -> List[HTMLComponent]:
