@@ -120,7 +120,7 @@ def event_url(e: Event, page: Optional[str] = None) -> Optional[str]:
 
 def event_datetime_link(e: Event) -> str:
     """
-    Creates an HTML <a> tag linking to a sepecified event
+    Creates an HTML <a> tag linking to a specified event
     """
     url = event_url(e)
     dt = e.datetime.strftime(PRETTY_DATETIME_FORMAT)

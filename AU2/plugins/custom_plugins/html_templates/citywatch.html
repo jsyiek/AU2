@@ -19,11 +19,54 @@
 
 	<!--Main Content-->   <h2>The City Watch</h2>
 
-    {CONTENT}
+	{% if CityWatchPlugin.city_watch %}
+			<p xmlns="">
+    			Here is a list of members of our loyal city watch, charged with protecting Cambridge from murderers of innocents and people that annoy the all powerful Umpire:
+			</p>
+			<table xmlns="" class="playerlist">
+  				<tr>
+					<th>Rank</th>
+					<th>Pseudonym</th>
+					<th>Real Name</th>
+					<th>Email Address</th>
+					<th>College</th>
+					<th>Notes</th>
+					<th>Deaths</th>
+				</tr>
+				{% for assassin in CityWatchPlugin.city_watch %}
+					<tr>
+						<td>{{CityWatchPlugin.rank_manager.get_rank_name(assassin.identifier)}}</td>
+						<td>{{assassin.all_pseudonyms()}}</td>
+						<td>{{assassin.real_name}}</td>
+						<td>{{assassin.email}}</td>
+						<td>{{assassin.college}}</td>
+						<td>{{assassin.notes}}</td>
+						<td>
+							{% set death_events = CityWatchPlugin.death_manager.get_death_events(assassin) %}
+							{% if death_events %}
+								{{ death_events | length }} (
+								{%- for e in death_events -%}
+									{%- set event_url = CorePlugin.event_url(e) -%}
+									{%- if event_url %}<a href="{{event_url}}">{% endif -%}
+										{{- e.datetime.strftime("%d %b, %H:%M %p") -}}
+										{%- if not loop.last -%} ; <br /> {% endif -%}
+									{%- if event_url %}</a>{% endif -%}
+								{%- endfor -%}
+							)
+							{% else %}
+								&mdash;
+							{% endif %}
+						</td>
+					</tr>
+				{% endfor %}
+			</table>
+	{% else %}
+		<p xmlns="">The city watch is suspiciously understaffed at the moment.</p>
+	{% endif %}
 
 <!--Footer-->
 	<div class="footer">
-		<h5>Assassins' Guild {YEAR}</h5>
+		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
 	</div>
 </div>
 </div>

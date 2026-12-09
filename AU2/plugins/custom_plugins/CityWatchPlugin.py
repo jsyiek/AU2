@@ -23,22 +23,6 @@ from AU2.plugins.util.DeathManager import DeathManager
 from AU2.plugins.util.date_utils import get_now_dt
 from AU2.plugins.util.render_utils import event_datetime_link
 
-CITY_WATCH_TABLE_TEMPLATE = """
-<p xmlns="">
-    Here is a list of members of our loyal city watch, charged with protecting Cambridge from murderers of innocents and people that annoy the all powerful Umpire:
-</p>
-<table xmlns="" class="playerlist">
-  <tr><th>Rank</th><th>Pseudonym</th><th>Real Name</th><th>Email Address</th><th>College</th><th>Notes</th><th>Deaths</th></tr>
-  {ROWS}
-</table>
-"""
-
-CITY_WATCH_TABLE_ROW_TEMPLATE = """
-<tr><td>{RANK}</td><td>{PSEUDONYM}</td><td>{NAME}</td><td>{EMAIL}</td><td>{COLLEGE}</td><td>{NOTES}</td><td>{DEATHS}</td></tr>
-"""
-
-NO_CITY_WATCH = """<p xmlns="">The city watch is suspiciously understaffed at the moment.</p>"""
-
 CITYWATCH_NAVBAR_ENTRY = NavbarEntry("citywatch.html", "City Watch list", 0)
 
 CITY_WATCH_PAGE_TEMPLATE: str
@@ -277,7 +261,7 @@ class CityWatchPlugin(AbstractPlugin):
             e.pluginState.setdefault(self.identifier, {})[player_id] = relative_rank
         return [Label("[CITY WATCH] Success!")]
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, data, pages) -> List[HTMLComponent]:
         message = []
 
         city_watch_rank_manager = CityWatchRankManager(auto_ranking=self.gsdb_get("Auto Rank"), city_watch_kill_ranking=self.gsdb_get("City Watch Kills Rankup"))
@@ -288,39 +272,16 @@ class CityWatchPlugin(AbstractPlugin):
 
         message += city_watch_rank_manager.generate_new_ranks_if_necessary()
 
-        # note: city watch who are hidden using `Assassin -> Hide` will not be included
-        city_watch: List[Assassin] = ASSASSINS_DATABASE.get_filtered(include=lambda a: a.is_city_watch)
+        # note: city watch who are hidden using `Assassin -> Hide` will not be include
+        city_watch = ASSASSINS_DATABASE.get_filtered(include=lambda a: a.is_city_watch)
+        # pre-sort, as Jinja doesn't support sorting using lambdas for sort key
+        city_watch.sort(key=lambda a: (-int(city_watch_rank_manager.get_relative_rank(a.identifier)), a.real_name))
 
-        tables = []
-        if city_watch:
-            city_watch.sort(key=lambda a: (-int(city_watch_rank_manager.get_relative_rank(a.identifier)), a.real_name))
-            rows = []
-            for a in city_watch:
-                deaths = [event_datetime_link(e) for e in death_manager.get_death_events(a)]
-                rows.append(
-                    CITY_WATCH_TABLE_ROW_TEMPLATE.format(
-                        RANK=city_watch_rank_manager.get_rank_name(a.identifier),
-                        PSEUDONYM=a.all_pseudonyms(),
-                        NAME=a.real_name,
-                        EMAIL=a.email,
-                        COLLEGE=a.college,
-                        NOTES=a.notes,
-                        DEATHS=f"{len(deaths)} ({';<br />'.join(deaths)})" if deaths else "&mdash;",
-                    )
-                )
-            tables.append(
-                CITY_WATCH_TABLE_TEMPLATE.format(ROWS="".join(rows))
-            )
-            navbar_entries.append(CITYWATCH_NAVBAR_ENTRY)
-        else:
-            tables.append(NO_CITY_WATCH)
+        data.setdefault(self.identifier, {})["city_watch"] = city_watch
+        data[self.identifier]["rank_manager"] = city_watch_rank_manager
+        data[self.identifier]["death_manager"] = death_manager
 
-        with open(WEBPAGE_WRITE_LOCATION / CITYWATCH_NAVBAR_ENTRY.url, "w+", encoding="utf-8", errors="ignore") as F:
-            F.write(
-                CITY_WATCH_PAGE_TEMPLATE.format(
-                    CONTENT="\n".join(tables),
-                    YEAR=get_now_dt().year
-                )
-            )
+        pages.append((CITYWATCH_NAVBAR_ENTRY, "citywatch.html"))
+
         message.append(Label("[CITY WATCH] Success!"))
         return message

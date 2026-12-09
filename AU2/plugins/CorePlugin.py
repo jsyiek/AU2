@@ -1,6 +1,8 @@
 import glob
 import os.path
 
+import jinja2
+
 from collections import defaultdict
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -34,14 +36,19 @@ from AU2.html_components.SimpleComponents.HtmlEntry import HtmlEntry
 from AU2.plugins import CUSTOM_PLUGINS_DIR
 from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, ConfigExport, HookedExport, AttributePairTableRow
 from AU2.plugins.AvailablePlugins import __PluginMap
-from AU2.plugins.constants import COLLEGES, HEADLINE_TRUNCATION_CUTOFF, WATER_STATUSES
+from AU2.plugins.constants import COLLEGES, HEADLINE_TRUNCATION_CUTOFF, WATER_STATUSES, WEBPAGE_WRITE_LOCATION
 from AU2.plugins.sanity_checks import SANITY_CHECKS
 from AU2.plugins.util.game import get_allow_html, get_game_end, get_game_start, HTML_REPORT_PREFIX, set_allow_html, \
     set_game_end, set_game_start
 from AU2.plugins.util.date_utils import get_now_dt
-from AU2.plugins.util.render_utils import generate_navbar
+from AU2.plugins.util.render_utils import event_url, generate_navbar
 
 AVAILABLE_PLUGINS = {}
+
+TEMPLATE_ENV = jinja2.Environment(
+    loader=jinja2.PackageLoader("AU2.plugins.custom_plugins", "html_templates"),
+    autoescape=jinja2.select_autoescape()
+)
 
 
 def registered_plugin(plugin_class):
@@ -886,11 +893,24 @@ class CorePlugin(AbstractPlugin):
                 SANITY_CHECKS[sanity_check_id].mark(e)
 
         if actually_generate_pages:  # useful for unit testing
-            navbar_entries = []
+            pages = []
+            data = {
+                self.identifier: {
+                    "event_url": event_url,
+                    "get_now_dt": get_now_dt,
+                }
+            }
             for p in PLUGINS:
-                components += p.on_page_generate(html_response_args, navbar_entries)
+                components += p.on_page_generate(html_response_args, data, pages)
+            # generate pages
+            for navbar_entry, template_name in pages:
+                with open(WEBPAGE_WRITE_LOCATION / navbar_entry.url, "w+", encoding="utf-8",
+                          errors="ignore") as F:
+                    F.write(
+                        TEMPLATE_ENV.get_template(template_name).render(data)
+                    )
 
-            generate_navbar(navbar_entries, "page-list.html")
+            generate_navbar([p[0] for p in pages], "page-list.html")
             components += [Label("[CORE] Successfully generated page list!")]
 
         return components

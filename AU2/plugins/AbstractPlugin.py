@@ -1,5 +1,7 @@
 from typing import Any, Callable, List, NamedTuple, Tuple, Type, TypeVar, Union
 
+from jinja2 import Template
+
 from AU2.database.model import Assassin, Event
 from AU2.database.GenericStateDatabase import GENERIC_STATE_DATABASE
 from AU2.html_components import HTMLComponent
@@ -175,13 +177,14 @@ class AbstractPlugin:
     def on_page_request_generate(self) -> List[HTMLComponent]:
         return []
 
-    def on_page_generate(self, html_response: dict, navbar_entries: List[NavbarEntry]) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response: dict, data: dict, pages: List[Tuple[NavbarEntry, str]]) -> List[HTMLComponent]:
         """
         Called by the answer function of `Generate Pages`
 
         Args:
             html_response (dict): response data from the components produced by the ask function of `Generate Pages`,
                 in particular including those produced by `on_page_request_generate`.
+            TODO: update this doc entry
             navbar_entries (list[NavbarEntries]): a list for plugins to append NavbarEntry namedtuples to so that they
                 can be rendered into a HTML list for inclusion into header.html. Each NavbarEntry specifies a url,
                 display text, and position. The position is a float value and the entries are rendered from top to
