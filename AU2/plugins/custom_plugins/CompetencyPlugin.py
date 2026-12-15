@@ -43,10 +43,6 @@ DEFAULT_GIGABOLT_HEADLINE = """# Write a headline for the gigabolt event
 
 INCOS_NAVBAR_ENTRY = NavbarEntry("inco.html", "Incompetents list", 2)
 
-INCOS_PAGE_TEMPLATE: str
-with open(os.path.join(ROOT_DIR, "plugins", "custom_plugins", "html_templates", "inco.html"), "r", encoding="utf-8", errors="ignore") as F:
-    INCOS_PAGE_TEMPLATE = F.read()
-
 
 class PlayerStatus(enum.Enum):
     COMPETENT = enum.auto()
@@ -595,7 +591,7 @@ class CompetencyPlugin(AbstractPlugin):
 
 
         data.setdefault(self.identifier, {})["alive_incos"] = alive_incos
-        data.setdefault(self.identifier, {})["inco_corpses"] = dead_incos
+        data[self.identifier]["inco_corpses"] = dead_incos
 
         if alive_incos or dead_incos:
             pages.append((INCOS_NAVBAR_ENTRY, "inco.html"))

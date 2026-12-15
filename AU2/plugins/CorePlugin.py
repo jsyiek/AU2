@@ -895,6 +895,7 @@ class CorePlugin(AbstractPlugin):
         if actually_generate_pages:  # useful for unit testing
             pages = []
             data = {
+                "ASSASSINS_DATABASE": ASSASSINS_DATABASE,
                 self.identifier: {
                     "event_url": event_url,
                     "get_now_dt": get_now_dt,

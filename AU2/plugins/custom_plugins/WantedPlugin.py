@@ -13,53 +13,11 @@ from AU2.html_components.MetaComponents.Dependency import Dependency
 from AU2.html_components.SimpleComponents.Label import Label
 from AU2.plugins.AbstractPlugin import AbstractPlugin, AttributePairTableRow, NavbarEntry
 from AU2.plugins.CorePlugin import PLUGINS, registered_plugin
-from AU2.plugins.constants import WEBPAGE_WRITE_LOCATION
 from AU2.plugins.custom_plugins.SRCFPlugin import Email
 from AU2.plugins.util.CityWatchRankManager import CityWatchRankManager, AUTO_RANK_DEFAULT, CITY_WATCH_KILLS_RANKUP_DEFAULT, \
     DEFAULT_RANKS, DEFAULT_CITY_WATCH_RANK
 from AU2.plugins.util.WantedManager import WantedManager
-from AU2.plugins.util.date_utils import get_now_dt
 
-PLAYER_TABLE_TEMPLATE = """
-<p xmlns="">
-    This is the <b>List of Wanted players</b>.
-</p>
-<table xmlns="" class="playerlist">
-    <tr><th>Real Name</th><th>Pseudonym</th><th>Address</th><th>College</th><th>Room Water Weapons Status</th><th>Crime</th><th>Redemption Conditions</th><th>Notes</th></tr>
-    {ROWS}
-</table>
-"""
-
-CITY_WATCH_TABLE_TEMPLATE = """
-<p xmlns="">
-    Those that were corrupted by the dark side of the city watch....
-</p>
-<table xmlns="" class="playerlist">
-    <tr><th>Rank</th><th>Real Name</th><th>Pseudonym</th><th>Address</th><th>College</th><th>Room Water Weapons Status</th><th>Crime</th><th>Redemption Conditions</th><th>Notes</th></tr>
-    {ROWS}
-</table>
-"""
-
-DEAD_WANTED_INTRO_TEXT = """
-<p xmlns="">
-    Here are the names of those that paid the price for their crimes...
-</p>
-"""
-
-DEAD_PLAYER_TABLE_TEMPLATE = """
-<table xmlns="" class="playerlist">
-    <tr><th>Name</th><th>Pseudonym</th><th>Crime</th></tr>
-    {ROWS}
-</table>
-<p></p>
-"""
-
-DEAD_CORRUPT_CITY_WATCH_TABLE_TEMPLATE = """
-<table xmlns="" class="playerlist">
-  <tr><th>Rank</th><th>Name</th><th>Pseudonym</th><th>Crime</th></tr>
-  {ROWS}
-</table>
-"""
 PLAYER_TABLE_ROW_TEMPLATE = "<tr><td>{REAL_NAME}</td><td>{PSEUDONYMS}</td><td>{ADDRESS}</td><td>{COLLEGE}</td><td>{WATER_STATUS}</td><td>{CRIME}</td><td>{REDEMPTION}</td><td>{NOTES}</td></tr>"
 CITY_WATCH_TABLE_ROW_TEMPLATE = "<tr><td>{RANK}</td><td>{REAL_NAME}</td><td>{PSEUDONYMS}</td><td>{ADDRESS}</td><td>{COLLEGE}</td><td>{WATER_STATUS}</td><td>{CRIME}</td><td>{REDEMPTION}</td><td>{NOTES}</td></tr>"
 DEAD_PLAYER_TABLE_ROW_TEMPLATE = """<tr><td>{REAL_NAME}</td><td>{PSEUDONYMS}</td><td>{CRIME}</td></tr>"""
@@ -69,10 +27,6 @@ NO_WANTED_PLAYERS = """<p xmlns="">Nobody is Wanted at the moment. What a bunch 
 NO_DEAD_WANTED_PLAYERS = """<p xmlns="">No Wanted players have been killed... yet.</p>"""
 
 WANTED_NAVBAR_ENTRY = NavbarEntry("wanted.html", "Wanted list", 1)
-
-WANTED_PAGE: str
-with open(os.path.join(ROOT_DIR, "plugins", "custom_plugins", "html_templates", "wanted.html"), "r", encoding="utf-8", errors="ignore") as F:
-    WANTED_PAGE = F.read()
 
 
 @registered_plugin
@@ -155,7 +109,7 @@ class WantedPlugin(AbstractPlugin):
             results.append((f"Wanted redemption ({name} {sec_id})", redemption))
         return results
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, data, pages) -> List[HTMLComponent]:
         messages = []
         # sort by datetime to ensure we read events in chronological order
         # (umpires messing with event timings could affect the canon timeline!)
@@ -183,103 +137,13 @@ class WantedPlugin(AbstractPlugin):
         wanted_player_deaths = wanted_manager.get_wanted_player_deaths(city_watch=False)
         wanted_city_watch_deaths = wanted_manager.get_wanted_player_deaths(city_watch=True)
 
-        tables = []
-        if wanted_players:
-            rows = []
-            for player_id in wanted_players:
-                player = ASSASSINS_DATABASE.get(player_id)
-                rows.append(
-                    PLAYER_TABLE_ROW_TEMPLATE.format(
-                        REAL_NAME=escape(player.real_name),
-                        PSEUDONYMS=player.all_pseudonyms(),
-                        ADDRESS=escape(player.address),
-                        COLLEGE=escape(player.college),
-                        WATER_STATUS=escape(player.water_status),
-                        CRIME=escape(wanted_players[player_id]['crime']),
-                        REDEMPTION=escape(wanted_players[player_id]['redemption']),
-                        NOTES=escape(player.notes)
-                    )
-                )
-            tables.append(
-                PLAYER_TABLE_TEMPLATE.format(ROWS="".join(rows))
-            )
-        if wanted_city_watch:
-            rows = []
-            # TODO: These look like they can be deleted? Pycharm identifies default_rank and ranks as unread vars
-            if city_watch_ranks_enabled:
-                default_rank = GENERIC_STATE_DATABASE.arb_state.get(
-                    "CityWatchPlugin", {}).get("CityWatchPlugin_default_rank", DEFAULT_CITY_WATCH_RANK)
-                ranks = GENERIC_STATE_DATABASE.arb_state.get("CityWatchPlugin", {}).get("CityWatchPlugin_ranks", DEFAULT_RANKS)
-            for player_id in wanted_city_watch:
-                player = ASSASSINS_DATABASE.get(player_id)
-                rank = "City Watch"
-                if city_watch_ranks_enabled:
-                    rank = city_watch_rank_manager.get_rank_name(player_id)
-                rows.append(
-                    CITY_WATCH_TABLE_ROW_TEMPLATE.format(
-                        RANK=rank,
-                        REAL_NAME=escape(player.real_name),
-                        PSEUDONYMS=player.all_pseudonyms(),
-                        ADDRESS=escape(player.address),
-                        COLLEGE=escape(player.college),
-                        WATER_STATUS=escape(player.water_status),
-                        CRIME=escape(wanted_city_watch[player_id]['crime']),
-                        REDEMPTION=escape(wanted_city_watch[player_id]['redemption']),
-                        NOTES=escape(player.notes)
-                    )
-                )
-            tables.append(
-                CITY_WATCH_TABLE_TEMPLATE.format(ROWS="".join(rows))
-            )
-        if wanted_player_deaths or wanted_city_watch_deaths:
-            tables.append(DEAD_WANTED_INTRO_TEXT)
-        if wanted_player_deaths:
-            rows = []
-            for wanted_death_event in wanted_player_deaths:
-                player = ASSASSINS_DATABASE.get(wanted_death_event['player_id'])
-                rows.append(
-                    DEAD_PLAYER_TABLE_ROW_TEMPLATE.format(
-                        REAL_NAME=escape(player.real_name),
-                        PSEUDONYMS=player.all_pseudonyms(),
-                        CRIME=escape(wanted_death_event['crime'])
-                    )
-                )
-            tables.append(
-                DEAD_PLAYER_TABLE_TEMPLATE.format(ROWS="".join(rows))
-            )
-        if wanted_city_watch_deaths:
-            rows = []
-            for wanted_death_event in wanted_city_watch_deaths:
-                player = ASSASSINS_DATABASE.get(wanted_death_event['player_id'])
-                rank = "City Watch"
-                if city_watch_ranks_enabled:
-                    rank = city_watch_rank_manager.get_rank_name(wanted_death_event['player_id'])
-                rows.append(
-                    DEAD_CORRUPT_CITY_WATCH_TABLE_ROW_TEMPLATE.format(
-                        RANK=rank,
-                        REAL_NAME=escape(player.real_name),
-                        PSEUDONYMS=player.all_pseudonyms(),
-                        CRIME=escape(wanted_death_event['crime'])
-                    )
-                )
-            tables.append(
-                DEAD_CORRUPT_CITY_WATCH_TABLE_TEMPLATE.format(ROWS="".join(rows))
-            )
+        data.setdefault(self.identifier, {})["wanted"] = wanted_players
+        data[self.identifier]["corrupt"] = wanted_city_watch
+        data[self.identifier]["wanted_deaths"] = wanted_player_deaths
+        data[self.identifier]["corrupt_deaths"] = wanted_city_watch_deaths
 
-        if not tables:
-            tables.append(NO_WANTED_PLAYERS)
-        else:
-            navbar_entries.append(WANTED_NAVBAR_ENTRY)
-            if not (wanted_city_watch_deaths or wanted_player_deaths):
-                tables.append(NO_DEAD_WANTED_PLAYERS)
+        pages.append((WANTED_NAVBAR_ENTRY, "wanted.html"))
 
-        with open(WEBPAGE_WRITE_LOCATION / WANTED_NAVBAR_ENTRY.url, "w+", encoding="utf-8", errors="ignore") as F:
-            F.write(
-                WANTED_PAGE.format(
-                    CONTENT="\n".join(tables),
-                    YEAR=get_now_dt().year
-                )
-            )
         messages.append(Label("[WANTED] Success!"))
         return messages
 

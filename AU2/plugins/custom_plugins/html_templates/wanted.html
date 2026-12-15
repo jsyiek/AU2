@@ -19,11 +19,114 @@
 
 	<!--Main Content-->   <h2>Wanted List</h2>
 
-{CONTENT}
+	{% if WantedPlugin.wanted %}
+		<p xmlns="">This is the <b>List of Wanted players</b>.</p>
+		<table xmlns="" class="playerlist">
+    		<tr>
+				<th>Real Name</th>
+				<th>Pseudonym</th>
+				<th>Address</th>
+				<th>College</th>
+				<th>Room Water Weapons Status</th>
+				<th>Crime</th>
+				<th>Redemption Conditions</th>
+				<th>Notes</th>
+			</tr>
+			{% for identifier, wanted_entry in WantedPlugin.wanted.items() %}
+				{% set player = ASSASSINS_DATABASE.get(identifier) %}
+				<tr>
+					<td>{{player.real_name}}</td>
+					<td>{{player.all_pseudonyms()}}</td>
+					<td>{{player.address}}</td>
+					<td>{{player.college}}</td>
+					<td>{{player.water_status}}</td>
+					<td>{{wanted_entry.crime}}</td>
+					<td>{{wanted_entry.redemption}}</td>
+					<td>{{player.notes}}</td>
+				</tr>
+			{% endfor %}
+		</table>
+	{% endif %}
+
+	{% if WantedPlugin.corrupt %}
+	<p xmlns="">Those that were corrupted by the dark side of the city watch....</p>
+	<table xmlns="" class="playerlist">
+		<tr>
+			{% if CityWatchPlugin %}<th>Rank</th>{% endif %}
+			<th>Real Name</th>
+			<th>Pseudonym</th>
+			<th>Address</th>
+			<th>College</th>
+			<th>Room Water Weapons Status</th>
+			<th>Crime</th>
+			<th>Redemption Conditions</th>
+			<th>Notes</th>
+		</tr>
+		{% for identifier, wanted_entry in WantedPlugin.corrupt.items() %}
+			{% set player = ASSASSINS_DATABASE.get(identifier) %}
+			<tr>
+				{% if CityWatchPlugin %}
+					<td>
+						{{CityWatchPlugin.rank_manager.get_rank_name(identifier)}}
+					</td>
+				{% endif %}
+				<td>{{player.real_name}}</td>
+				<td>{{player.all_pseudonyms()}}</td>
+				<td>{{player.address}}</td>
+				<td>{{player.college}}</td>
+				<td>{{player.water_status}}</td>
+				<td>{{wanted_entry.crime}}</td>
+				<td>{{wanted_entry.redemption}}</td>
+				<td>{{player.notes}}</td>
+			</tr>
+		{% endfor %}
+	</table>
+	{% endif %}
+
+	{% if WantedPlugin.wanted_deaths or WantedPlugin.corrupt_deaths %}
+		<p xmlns="">Here are the names of those that paid the price for their crimes...</p>
+		{% if WantedPlugin.wanted_deaths %}
+		<table xmlns="" class="playerlist">
+    		<tr><th>Name</th><th>Pseudonym</th><th>Crime</th></tr>
+    		{% for wanted_death in WantedPlugin.wanted_deaths %}
+				{% set player = ASSASSINS_DATABASE.get(wanted_death.player_id) %}
+				<tr>
+					<td>{{player.real_name}}</td>
+					<td>{{player.all_pseudonyms()}}</td>
+					<td>{{wanted_death.crime}}</td>
+				</tr>
+			{% endfor %}
+		</table>
+			{% if WantedPlugin.corrupt_deaths %}<p></p>{% endif %}
+		{% endif %}
+
+		{% if WantedPlugin.corrupt_deaths %}
+		<table xmlns="" class="playerlist">
+			<tr>
+				{% if CityWatchPlugin %}<th>Rank</th>{% endif %}
+				<th>Name</th><th>Pseudonym</th><th>Crime</th>
+			</tr>
+			{% for wanted_death in WantedPlugin.corrupt_deaths %}
+				{% set player = ASSASSINS_DATABASE.get(wanted_death.player_id) %}
+				<tr>
+					{% if CityWatchPlugin %}
+						<td>
+							{{CityWatchPlugin.rank_manager.get_rank_name(identifier)}}
+						</td>
+					{% endif %}
+					<td>{{player.real_name}}</td>
+					<td>{{player.all_pseudonyms()}}</td>
+					<td>{{wanted_death.crime}}</td>
+				</tr>
+			{% endfor %}
+		</table>
+		{% endif %}
+
+	{% endif %}
 
 <!--Footer-->
 	<div class="footer">
-		<h5>Assassins' Guild {YEAR}</h5>
+		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
 	</div>
 </div>
 </div>
