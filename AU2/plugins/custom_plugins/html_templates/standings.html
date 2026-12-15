@@ -20,15 +20,42 @@
 
 	<!--Main Content-->   <h2>Standings</h2>
 
-    {DUELLISTS_TABLE}
+	{% set num_duellists = ScoringPlugin.duellists | length %}
 
-	{EXCLUDED_INCOS}
+	{% if num_duellists == 1 %}
+		<p>Our undisputed victor:</p>
+	{% else %}
+		<p>Our {{num_duellists}} duellists:</p>
+	{% endif %}
 
-	{OTHERS_TABLE}
+	{% macro player_table(players) %}
+		<table xmlns="" class="playerlist">
+  		<tr><th>Real Name</th><th>College</th><th>Points</th></tr>
+  		{% for assassin in players %}
+			<tr>
+				<td>{{assassin.real_name}}</td>
+				<td>{{assassin.college}}</td>
+				<td>{{ScoringPlugin.score_manager.get_score(assassin)}}</td>
+			</tr>
+		{% endfor %}
+	</table>
+	{% endmacro %}
+
+    {{ player_table(ScoringPlugin.duellists) }}
+
+	{% if ScoringPlugin.incos_excluded_from_duel %}
+		<p>Players excluded from the duel due to being inco:</p>
+		{{ player_table(ScoringPlugin.incos_excluded_from_duel) }}
+	{% endif %}
+
+	{% if ScoringPlugin.other_openseason_survivors %}
+		<p>The other players who survived Open Season:</p>
+		{{ player_table(ScoringPlugin.other_openseason_survivors) }}
+	{% endif %}
 
 <!--Footer-->
 	<div class="footer">
-		<h5>Assassins' Guild {YEAR}</h5>
+		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
 	</div>
 </div>
 </div>

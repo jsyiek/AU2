@@ -23,11 +23,29 @@
 		Only up to the top scoring players will make it through to the duel.</p>
 	<h3>Killing high scoring players will generally yield more points than killing low scoring players.</h3>
 
-    {TABLE}
+	<table xmlns="" class="playerlist">
+		<tr>
+			<th>Real Name</th>
+			<th>Address</th>
+			<th>College</th>
+			<th>Room Water Weapons Status</th>
+			<th>Notes</th>
+			<th>Points</th>
+		</tr>
+		{% for assassin in ScoringPlugin.live_assassins_by_score %}
+			<tr>
+				<td>{{assassin.real_name}}</td>
+				<td>{{assassin.address}}</td>
+				<td>{{assassin.college}}</td>
+				<td>{{assassin.water_status}}</td>
+				<td>{{assassin.notes}}</td>
+				<td>{{ScoringPlugin.score_manager.get_score(assassin)}}</tr>
+		{% endfor %}
+	</table>
 
 <!--Footer-->
 	<div class="footer">
-		<h5>Assassins' Guild {YEAR}</h5>
+		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
 	</div>
 </div>
 </div>

@@ -17,17 +17,6 @@ from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.constants import WEBPAGE_WRITE_LOCATION
 from AU2.plugins.util.date_utils import get_now_dt
 
-TABLE_TEMPLATE = """
-<table xmlns="" class="playerlist">
-    <tr><th>TARGET</th><th>BOUNTY POSTER</th><th>ALLEGED TRANSGRESSION</th><th>REWARD</th></tr>
-    {ROWS}
-</table>
-"""
-
-ROW_TEMPLATE = """
-<tr><td>{TARGET_NAME}</td><td>{PLACER_NAME}</td><td>{CRIME}</td><td>{REWARD}</td></tr>
-"""
-
 BOUNTIES_NAVBAR_ENTRY = NavbarEntry("bounties.html", "Bounties", -1)
 
 BOUNTYPLUGIN_IDENTIFIER = "BountyPlugin"

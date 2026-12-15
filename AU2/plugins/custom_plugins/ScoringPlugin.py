@@ -31,116 +31,32 @@ from AU2.plugins.util.date_utils import get_now_dt, timestamp_to_dt, dt_to_times
 from AU2.plugins.util.game import get_game_start, get_game_end
 from AU2.plugins.util.render_utils import event_datetime_link, get_color, render_headline_and_reports
 
-STANDINGS_TABLE_TEMPLATE = """
-<table xmlns="" class="playerlist">
-  <tr><th>Real Name</th><th>College</th><th>Points</th></tr>
-  {ROWS}
-</table>
-"""
-
-STANDINGS_ROW_TEMPLATE = """
-<tr><td>{NAME}</td><td>{COLLEGE}</td><td>{POINTS:g}</tr>
-"""
-
-DUELLISTS_INTRO_TEXT_TEMPLATE = """
-<p>Our {NUM_DUELLISTS} duellists:</p>
-"""
-
-UNDISPUTED_WINNER_TEXT = """
-<p>Our undisputed victor:</p>
-"""
-
-EXLCUDED_INCOS_INTRO_TEXT = """
-<p>Players excluded from the duel due to being inco:</p>
-"""
-
-OTHERS_INTRO_TEXT = """
-<p>The other players who survived Open Season:</p>
-"""
-
-# note: although it uses a different template, the standings page is saved as openseason.html.
-#       if we start using e.g. jinja for templates the conditional generation can be done in a single template...
-STANDINGS_PAGE_TEMPLATE: str
-STANDINGS_PAGE_TEMPLATE_PATH: pathlib.Path = ROOT_DIR / "plugins" / "custom_plugins" / "html_templates" / "standings.html"
-with open(STANDINGS_PAGE_TEMPLATE_PATH, "r", encoding="utf-8", errors="ignore") as F:
-    STANDINGS_PAGE_TEMPLATE = F.read()
-
-OPENSEASON_TABLE_TEMPLATE = """
-<table xmlns="" class="playerlist">
-  <tr><th>Real Name</th><th>Address</th><th>College</th><th>Room Water Weapons Status</th><th>Notes</th><th>Points</th></tr>
-  {ROWS}
-</table>
-"""
-
-OPENSEASON_ROW_TEMPLATE = """
-<tr><td>{NAME}</td><td>{ADDRESS}</td><td>{COLLEGE}</td><td>{WATER_STATUS}</td><td>{NOTES}</td><td>{POINTS:g}</tr>
-"""
-
 OPENSEASON_NAVBAR_ENTRY = NavbarEntry("openseason.html", "Open Season", 3)
-
-OPENSEASON_PAGE_TEMPLATE: str
-OPENSEASON_PAGE_TEMPLATE_PATH: pathlib.Path = ROOT_DIR / "plugins" / "custom_plugins" / "html_templates" / "openseason.html"
-with open(OPENSEASON_PAGE_TEMPLATE_PATH, "r", encoding="utf-8", errors="ignore") as F:
-    OPENSEASON_PAGE_TEMPLATE = F.read()
 
 TABLE_SORT_JS_CDN = "https://cdn.jsdelivr.net/npm/table-sort-js/table-sort.js"
 TABLE_SORT_JS_FILENAME = "table-sort.js"
 
-# LHS is table header, RHS is template string for table cell values
-# note the order here determines the order in which columns are displayed
-STATS_COLUMN_TEMPLATES = {
-    "Position": "<td>{RANK}</td>",
-    "Real Name": "<td>{NAME}</td>",
-    "Pseudonym": "<td>{PSEUDONYMS}</td>",
-    "Died at": "<td data-sort='{DEATH_TS}'>{DEATHS}</td>",
-    "Number of Attempts": "<td>{ATTEMPTS}</td>",
-    "Number of Kills": "<td>{KILLS}</td>",
-    "Conkers Score": "<td>{CONKERS}</td>",
-    "Score": "<td>{SCORE}</td>"
-}
-
-STATS_HEADER_TEMPLATES = {
-    "Died at": "<th class='data-sort'>Died at</th>",
-    "Score": "<th class='numeric-sort'>Score</td>"
-}
-
+# the order here determines the order in which columns are displayed
+# TODO: have stats provided by plugins, to allow stats page to be generated in may week as well
+#       see PR #146 (https://github.com/jsyiek/AU2/issues/146)
+STATS_COLUMNS = [
+    "Position",
+    "Real Name",
+    "Pseudonym",
+    "Died at",
+    "Number of Attempts",
+    "Number of Kills",
+    "Conkers Score",
+    "Score",
+]
 
 def stats_row_template(columns: Iterable[str]) -> str:
     """Generate a row template for the stats page from the given columns"""
     return "<tr>" + "".join(STATS_COLUMN_TEMPLATES[col] for col in columns) + "</tr>"
 
-
-def stats_table_template(columns: Iterable[str]) -> str:
-    """Generate a table template for the stats page from the given columns"""
-    return (
-            '<table xmlns="" class="playerlist table-sort table-arrows no-class-infer"><tr>'
-            + ''.join(STATS_HEADER_TEMPLATES.get(header, f'<th>{header}</th>') for header in columns)
-            + '</tr> {ROWS} </table>'
-    )
-
 STATS_NAVBAR_ENTRY = NavbarEntry("stats.html", "Player Stats", 4)
-STATS_PAGE_TEMPLATE: str
-STATS_PAGE_TEMPLATE_PATH: pathlib.Path = ROOT_DIR / "plugins" / "custom_plugins" / "html_templates" / "stats.html"
-with open(STATS_PAGE_TEMPLATE_PATH, "r", encoding="utf-8", errors="ignore") as F:
-    STATS_PAGE_TEMPLATE = F.read()
 
 KILLTREE_PATH = "killtree.html"
-KILLTREE_EMBED = """
-<h2>Kill tree</h2>
-<script type="text/javascript">
-  function iframeLoaded() {
-      var iFrameID = document.getElementById('idIframe');
-      if(iFrameID) {
-            iFrameID.height = iFrameID.contentWindow.document.body.scrollHeight + "px";
-      }   
-  }
-</script>   
-""" + f"""
-<iframe src="{KILLTREE_PATH}" width="100%" style="border: none; aspect-ratio: 4 / 3" scrolling="no" id="idIframe" onload="iframeLoaded()"></iframe>
-"""
-KILLTREE_LINK = f"""
-<p>View a visualisation of the kill graph <a href={KILLTREE_PATH}>here</a>.</p>
-"""
 
 def generate_killtree_visualiser(events: List[Event],
                                  score_manager: ScoreManager,
@@ -441,11 +357,10 @@ class ScoringPlugin(AbstractPlugin):
     def _generate_stats_page(self,
                              columns: List[str],
                              generate_killtree: bool,
-                             navbar_entries: List[NavbarEntry]) -> List[HTMLComponent]:
+                             data: dict,
+                             pages: List[Tuple[NavbarEntry, str]]) -> List[HTMLComponent]:
         components = []
         openseason_end = get_game_end()
-        # use a score manager to count kills, conkers, and attempts
-        # don't need to set the formula because we aren't going to fetch scores
         full_players = ASSASSINS_DATABASE.get_filtered(include=lambda a: not a.is_city_watch,
                                                        include_hidden=lambda a: not a.is_city_watch)
         formula = self.gsdb_get("Formula")
@@ -464,6 +379,7 @@ class ScoringPlugin(AbstractPlugin):
             return -score_manager.get_rating(a), -score_manager.get_score(a)
 
         full_players.sort(key=player_rating)
+        player_stats = {}
         tied_rank = -1
         for rank, p in enumerate(full_players):
             # list of datetimes at which the player died, if applicable,
@@ -478,22 +394,25 @@ class ScoringPlugin(AbstractPlugin):
             if (rank == 0 or player_rating(full_players[rank - 1])
                     != player_rating(p)):
                 tied_rank = rank + 1
-            rows.append(stats_row_template(columns).format(
-                NAME=p.real_name,
-                PSEUDONYMS=p.all_pseudonyms(),
-                KILLS=score_manager.get_kills(p),
-                CONKERS=score_manager.get_conkers(p),
-                ATTEMPTS=score_manager.get_attempts(p),
-                DEATHS='<br />'.join(deaths) if deaths else "&mdash;",
-                DEATH_TS=score_manager.get_rating(p),
-                RANK=tied_rank,
-                SCORE=score_manager.get_score(p)
-            ))
-        table_str = stats_table_template(columns).format(ROWS="".join(rows))
+            player_stats[p.identifier] = {
+                "Real Name": p.real_name,
+                "Pseudonym": p.all_pseudonyms(),
+                "Number of Kills": score_manager.get_kills(p),
+                "Conkers Score": score_manager.get_conkers(p),
+                "Number of Attempts": score_manager.get_attempts(p),
+                "Died at": '<br />'.join(deaths) if deaths else "&mdash;",
+                #DEATH_TS=score_manager.get_rating(p),
+                "Position": tied_rank,
+                "Score": score_manager.get_score(p),
+            }
+
+        def get_stat_sort_value(player, stat_name):
+            if stat_name == "Died at":
+                return score_manager.get_rating(player)
+            else:
+                return player_stats[player.identifier][stat_name]
 
         # kill tree visualiser
-        killtree_embed = ""
-        killtree_link = ""
         if generate_killtree:
             msg = generate_killtree_visualiser(
                 events,
@@ -506,22 +425,15 @@ class ScoringPlugin(AbstractPlugin):
             if msg:
                 components.append(Label(f"[WARNING] [SCORING] {msg}"))
             else:
-                killtree_link = KILLTREE_LINK
-                killtree_embed = KILLTREE_EMBED
+                data.setdefault(self.identifier, {})["killtree_path"] = KILLTREE_PATH
                 components.append(Label("[SCORING] Generated killtree page."))
 
-        navbar_entries.append(STATS_NAVBAR_ENTRY)
+        data.setdefault(self.identifier, {})["player_stats"] = player_stats
+        data[self.identifier]["get_stat_sort_value"] = get_stat_sort_value
+        data[self.identifier]["full_players_by_rank"] = full_players
+        data[self.identifier]["stat_columns"] = columns
 
-        with open(WEBPAGE_WRITE_LOCATION / STATS_NAVBAR_ENTRY.url, "w+", encoding="utf-8") as F:
-            F.write(
-                STATS_PAGE_TEMPLATE.format(
-                    YEAR=get_now_dt().year,
-                    TABLE=table_str,
-                    KILLTREE_EMBED=killtree_embed,
-                    KILLTREE_LINK=killtree_link,
-                    TABLE_SORT_JS_URL=TABLE_SORT_JS_FILENAME,
-                )
-            )
+        pages.append((STATS_NAVBAR_ENTRY, "stats.html"))
 
         components.append(Label("[SCORING] Generated stats page."))
         return components
@@ -655,7 +567,7 @@ Syntax:
         except Exception:
             return False
 
-    def _generate_openseason_page(self, navbar_entries: List[NavbarEntry]):
+    def _generate_openseason_page(self, data: dict, pages: List[Tuple[NavbarEntry, str]]):
         # don't generate open season page if open season hasn't started!
         open_season_start = timestamp_to_dt(self.gsdb_get("Start"))
         open_season_end = get_game_end()
@@ -685,105 +597,45 @@ Syntax:
             score_manager.add_event(e)
             competency_manager.add_event(e)
 
-        page_content = "Something went wrong..."
-        if score_manager.live_assassins:
-            # score_manager caches score, so calling twice is fine!
-            # *negative* of score is used for sorting so that high scorers end up at the top of the page
-            live_assassins = sorted((ASSASSINS_DATABASE.get(ident) for ident in score_manager.live_assassins
-                                     if not ASSASSINS_DATABASE.get(ident).hidden),
-                                    key=lambda a: (-score_manager.get_score(a), a.college.lower(), a.real_name.lower()))
 
+        live_assassins = sorted(
+            (ASSASSINS_DATABASE.get(ident) for ident in score_manager.live_assassins
+             if not ASSASSINS_DATABASE.get(ident).hidden),
+            key=lambda a: (-score_manager.get_score(a), a.college.lower(), a.real_name.lower())
+        )
+
+        data.setdefault(self.identifier, {})["score_manager"] = score_manager
+        data[self.identifier]["live_assassins_by_score"] = live_assassins
+
+        if is_postgame:
             max_duellists = self.gsdb_get("Max Duellists")
             allow_inco = self.gsdb_get("Allow Inco Duellists?")
             minimum_qualification_percent = self.gsdb_get("% Points Requirement") / 100
 
-            if is_postgame:
-                # generate final standings
-                duellists = []
-                excluded_incos = []
-                others = []
-                points_req = 0
-                for a in live_assassins:
-                    if len(duellists) < max_duellists and (len(duellists) < 2 or score_manager.get_score(a) >= points_req):
-                        if allow_inco or not competency_manager.is_inco_at(a, openseason_end):
-                            duellists.append(a)
-                            points_req = score_manager.get_score(a) * minimum_qualification_percent
-                        else:
-                            excluded_incos.append(a)
+            # final standings
+            duellists = []
+            excluded_incos = []
+            others = []
+            points_req = 0
+            for a in live_assassins:
+                if len(duellists) < max_duellists and (len(duellists) < 2 or score_manager.get_score(a) >= points_req):
+                    if allow_inco or not competency_manager.is_inco_at(a, openseason_end):
+                        duellists.append(a)
+                        points_req = score_manager.get_score(a) * minimum_qualification_percent
                     else:
-                        others.append(a)
+                        excluded_incos.append(a)
+                else:
+                    others.append(a)
 
-                duellist_table_str = (
-                    (
-                        UNDISPUTED_WINNER_TEXT if len(duellists) == 1
-                        else DUELLISTS_INTRO_TEXT_TEMPLATE.format(NUM_DUELLISTS=len(duellists))
-                    ) + STANDINGS_TABLE_TEMPLATE.format(
-                        ROWS="\n".join(
-                            STANDINGS_ROW_TEMPLATE.format(
-                                NAME=a.real_name,
-                                COLLEGE=a.college,
-                                POINTS=score_manager.get_score(a),
-                            )
-                            for a in duellists
-                        )
-                    )
-                )
-                excluded_incos_str = ""
-                if excluded_incos:
-                    excluded_incos_str = EXLCUDED_INCOS_INTRO_TEXT + STANDINGS_TABLE_TEMPLATE.format(
-                        ROWS="\n".join(
-                            STANDINGS_ROW_TEMPLATE.format(
-                                NAME=a.real_name,
-                                COLLEGE=a.college,
-                                POINTS=score_manager.get_score(a),
-                            )
-                            for a in excluded_incos
-                        )
-                    )
-                others_table_str = ""
-                if others:
-                    others_table_str = OTHERS_INTRO_TEXT + STANDINGS_TABLE_TEMPLATE.format(
-                        ROWS="\n".join(
-                            STANDINGS_ROW_TEMPLATE.format(
-                                NAME=a.real_name,
-                                COLLEGE=a.college,
-                                POINTS=score_manager.get_score(a),
-                            )
-                            for a in others
-                        )
-                    )
-                page_content = STANDINGS_PAGE_TEMPLATE.format(
-                    YEAR=get_now_dt().year,
-                    NUM_DUELLISTS=len(duellists),
-                    DUELLISTS_TABLE=duellist_table_str,
-                    EXCLUDED_INCOS=excluded_incos_str,
-                    OTHERS_TABLE=others_table_str,
-                )
+            data[self.identifier]["duellists"] = duellists
+            data[self.identifier]["incos_excluded_from_duel"] = excluded_incos
+            data[self.identifier]["other_openseason_survivors"] = others
 
-            else:
-                # generate live open season page
-                rows = []
-                for a in live_assassins:
-                    rows.append(
-                        OPENSEASON_ROW_TEMPLATE.format(
-                            NAME=a.real_name,
-                            ADDRESS=a.address,
-                            COLLEGE=a.college,
-                            WATER_STATUS=a.water_status,
-                            NOTES=a.notes,
-                            POINTS=score_manager.get_score(a)
-                        )
-                    )
-                table_str = OPENSEASON_TABLE_TEMPLATE.format(ROWS="".join(rows))
-                page_content = OPENSEASON_PAGE_TEMPLATE.format(
-                    YEAR=get_now_dt().year,
-                    TABLE=table_str,
-                )
-
-        navbar_entries.append(OPENSEASON_NAVBAR_ENTRY)
-
-        with open(WEBPAGE_WRITE_LOCATION / OPENSEASON_NAVBAR_ENTRY.url, "w+", encoding="utf-8") as F:
-            F.write(page_content)
+            # generate standings page
+            pages.append((OPENSEASON_NAVBAR_ENTRY, "standings.html"))
+        else:
+            # generate live open season page
+            pages.append((OPENSEASON_NAVBAR_ENTRY, "openseason.html"))
 
         return [Label("[SCORING] Generated openseason page.")]
 
@@ -796,12 +648,11 @@ Syntax:
         # stats page generation
         if self._should_generate_stats_page():
             selected_cols: List[str] = self.gsdb_get("Stats Columns")
-            all_cols = list(STATS_COLUMN_TEMPLATES.keys())
             generate_killtree: bool = self.gsdb_get("Visualise Kills?")
             components.extend([
                 SelectorList(identifier=self.html_ids["Stats Columns"],
                                            title="Which columns should be included in the player stats table?",
-                                           options=all_cols,
+                                           options=STATS_COLUMNS,
                                            defaults=selected_cols),
                 Checkbox(identifier=self.html_ids["Visualise Kills?"],
                                        title="Generate visualisation of kill graph?",
@@ -810,16 +661,16 @@ Syntax:
             ])
         return components
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, data, pages) -> List[HTMLComponent]:
         components = []
-        components.extend(self._generate_openseason_page(navbar_entries))
-        if htmlResponse.get(self.html_ids["Generate Stats Page?"], "False") == "True":
+        components.extend(self._generate_openseason_page(data, pages))
+        if html_response.get(self.html_ids["Generate Stats Page?"], "False") == "True":
             # this is silly but needed to fix a bug where columns end up in the wrong order
-            columns: List[str] = [c for c in STATS_COLUMN_TEMPLATES if
-                                  c in htmlResponse[self.html_ids["Stats Columns"]]]
+            columns: List[str] = [c for c in STATS_COLUMNS if
+                                  c in html_response[self.html_ids["Stats Columns"]]]
             self.gsdb_set("Stats Columns", columns)
-            generate_killtree: bool = htmlResponse[self.html_ids["Visualise Kills?"]]
+            generate_killtree: bool = html_response[self.html_ids["Visualise Kills?"]]
             self.gsdb_set("Visualise Kills?", generate_killtree)
-            components.extend(self._generate_stats_page(columns, generate_killtree, navbar_entries))
+            components.extend(self._generate_stats_page(columns, generate_killtree, data, pages))
 
         return components
