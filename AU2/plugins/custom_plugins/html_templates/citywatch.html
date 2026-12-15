@@ -33,6 +33,7 @@
 					<th>Notes</th>
 					<th>Deaths</th>
 				</tr>
+				{# note: the ordering of the city watch in CityWatchPlugin.city_watch is descending order of rank #}
 				{% for assassin in CityWatchPlugin.city_watch %}
 					<tr>
 						<td>{{CityWatchPlugin.rank_manager.get_rank_name(assassin.identifier)}}</td>
@@ -74,4 +75,5 @@
 <script>
 	includeHTML();
 </script>
-</body></html>
+</body>
+</html>

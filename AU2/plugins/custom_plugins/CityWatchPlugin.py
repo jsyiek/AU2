@@ -25,11 +25,6 @@ from AU2.plugins.util.render_utils import event_datetime_link
 
 CITYWATCH_NAVBAR_ENTRY = NavbarEntry("citywatch.html", "City Watch list", 0)
 
-CITY_WATCH_PAGE_TEMPLATE: str
-with open(os.path.join(ROOT_DIR, "plugins", "custom_plugins", "html_templates", "citywatch.html"), "r", encoding="utf-8", errors="ignore") as F:
-    CITY_WATCH_PAGE_TEMPLATE = F.read()
-
-
 @registered_plugin
 class CityWatchPlugin(AbstractPlugin):
     def __init__(self):

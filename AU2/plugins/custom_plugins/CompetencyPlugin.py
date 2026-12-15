@@ -33,36 +33,6 @@ from AU2.plugins.util.DeathManager import DeathManager
 from AU2.plugins.util.date_utils import DATETIME_FORMAT, dt_to_timestamp, get_now_dt, timestamp_to_dt
 from AU2.plugins.util.game import get_game_start, get_game_end
 
-INCOS_TABLE_TEMPLATE = """
-<p xmlns="">
-      This is the list of incompetents:
-   </p>
-<table xmlns="" class="playerlist">
-  <tr><th>Real Name</th><th>Address</th><th>College</th><th>Room Water Weapons Status</th><th>Notes</th></tr>
-  {ROWS}
-</table>
-"""
-
-INCOS_TABLE_ROW_TEMPLATE = """
-<tr><td>{NAME}</td><td>{ADDRESS}</td><td>{COLLEGE}</td><td>{WATER_STATUS}</td><td>{NOTES}</td></tr>
-"""
-
-DEAD_INCOS_TABLE_TEMPLATE = """
-<p xmlns="">
-   	And what follows is a list of corpses:
-   </p>
-<table xmlns="" class="playerlist">
-  <tr><th>Name</th><th>College</th><th>Pseudonym</th></tr>
-  {ROWS}
-</table>
-"""
-
-DEAD_INCOS_TABLE_ROW_TEMPLATE = """
-<tr><td>{NAME}</td><td>{COLLEGE}</td><td>{PSEUDONYM}</td></tr>
-"""
-
-NO_INCOS = """<p xmlns="">Hmm, how interesting... no one is incompetent yet.</p>"""
-
 DEFAULT_GIGABOLT_HEADLINE = """# Write a headline for the gigabolt event
 # Use [num_players] to specify the number of players killed
 # Leave this blank for a fully hidden event
@@ -545,6 +515,7 @@ class CompetencyPlugin(AbstractPlugin):
         return [Label("[COMPETENCY] Success!")]
 
     def on_page_request_generate(self) -> List[HTMLComponent]:
+        # TODO: move this entry into CorePlugin and use for all plugins!
         now = get_now_dt()
         end = get_game_end()
         default = now if (end is None or now < end) else end  # to preserve the inco list at the end of game
@@ -592,9 +563,16 @@ class CompetencyPlugin(AbstractPlugin):
                     "Comment" + " "*10)
         return [Table(deadlines, headings=headings)]
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, data, pages) -> List[HTMLComponent]:
         start_datetime: datetime.datetime = get_game_start()
-        limit = htmlResponse[self.html_ids["Datetime"]]
+        limit = html_response[self.html_ids["Datetime"]]
+
+        # if it's before the incobash we don't display any incos!
+        first_incobash_dt = timestamp_to_dt(GENERIC_STATE_DATABASE.arb_state.get(self.plugin_state["FIRST INCOBASH"]))
+        show_incos = (first_incobash_dt is None) or first_incobash_dt <= limit
+
+        if not show_incos:
+            return [Label("[COMPETENCY] Skipping inco list (before first incobash!)")]
 
         competency_manager = CompetencyManager(start_datetime)
         death_manager = DeathManager()
@@ -610,58 +588,16 @@ class CompetencyPlugin(AbstractPlugin):
         # otherwise a player would disappear from the list of corpses when resurrected as part of the city watch
         dead_incos = competency_manager.inco_corpses
 
-        # if it's before the incobash we don't display any incos!
-        first_incobash_dt = timestamp_to_dt(GENERIC_STATE_DATABASE.arb_state.get(self.plugin_state["FIRST INCOBASH"]))
-        show_incos = (first_incobash_dt is None) or first_incobash_dt <= limit
         alive_incos: List[Assassin] = [i for i in competency_manager.get_incos_at(limit)
                                        if not i.hidden
                                        and competency_manager.is_inco_at(i, limit)
                                        and not death_manager.is_dead(i)] if show_incos else []
 
-        tables = []
-        if alive_incos:
-            alive_incos.sort(key=lambda a: (a.college, a.real_name))
-            rows = []
-            for a in alive_incos:
-                rows.append(
-                    INCOS_TABLE_ROW_TEMPLATE.format(
-                        NAME=a.real_name,
-                        ADDRESS=a.address,
-                        COLLEGE=a.college,
-                        WATER_STATUS=a.water_status,
-                        NOTES=a.notes
-                    )
-                )
-            tables.append(
-                INCOS_TABLE_TEMPLATE.format(ROWS="".join(rows))
-            )
 
-        if dead_incos:
-            dead_incos.sort(key=lambda a: (a.college, a.real_name))
-            rows = []
-            for a in dead_incos:
-                rows.append(
-                    DEAD_INCOS_TABLE_ROW_TEMPLATE.format(
-                        NAME=a.real_name,
-                        COLLEGE=a.college,
-                        PSEUDONYM=a.all_pseudonyms()
-                    )
-                )
-            tables.append(
-                DEAD_INCOS_TABLE_TEMPLATE.format(ROWS="".join(rows))
-            )
+        data.setdefault(self.identifier, {})["alive_incos"] = alive_incos
+        data.setdefault(self.identifier, {})["inco_corpses"] = dead_incos
 
-        if not tables:
-            tables = [NO_INCOS]
-        else:
-            navbar_entries.append(INCOS_NAVBAR_ENTRY)
-
-        with open(WEBPAGE_WRITE_LOCATION / INCOS_NAVBAR_ENTRY.url, "w+", encoding="utf-8") as F:
-            F.write(
-                INCOS_PAGE_TEMPLATE.format(
-                    CONTENT="\n".join(tables),
-                    YEAR=get_now_dt().year
-                )
-            )
+        if alive_incos or dead_incos:
+            pages.append((INCOS_NAVBAR_ENTRY, "inco.html"))
 
         return [Label("[COMPETENCY] Success!")]

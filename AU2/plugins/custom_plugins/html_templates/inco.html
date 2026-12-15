@@ -19,11 +19,49 @@
 
 	<!--Main Content-->   <h2>Incompetents List</h2>
 
-    {CONTENT}
+	{% set any_tables = False %}
+
+    {% if CompetencyPlugin.alive_incos %}
+	{% set any_tables = True %}
+	<p xmlns="">This is the list of incompetents:</p>
+	<table xmlns="" class="playerlist">
+		<tr>
+			<th>Real Name</th>
+			<th>Address</th>
+			<th>College</th>
+			<th>Room Water Weapons Status</th>
+			<th>Notes</th>
+		</tr>
+  		{% for assassin in CompetencyPlugin.alive_incos | sort(attribute="real_name") | sort(attribute="college")%}
+		<tr>
+			<td>{{assassin.real_name}}</td>
+			<td>{{assassin.address}}</td>
+			<td>{{assassin.college}}</td>
+			<td>{{assassin.water_status}}</td>
+			<td>{{assassin.notes}}</td>
+		</tr>
+		{% endfor %}
+	</table>
+	{% endif %}
+
+	{% if CompetencyPlugin.inco_corpses %}
+	{% set any_tables = True %}
+	<p xmlns="">And what follows is a list of corpses:</p>
+	<table xmlns="" class="playerlist">
+		<tr><th>Name</th><th>College</th><th>Pseudonym</th></tr>
+		{% for assassin in CompetencyPlugin.inco_corpses | sort(attribute="real_name") | sort(attribute="college") %}
+		<tr><td>{{assassin.real_name}}</td><td>{{assassin.college}}</td><td>{{assassin.all_pseudonyms()}}</td></tr>
+		{% endfor %}
+	</table>
+	{% endif %}
+
+	{% if not any_tables %}
+	<p xmlns="">Hmm, how interesting... no one is incompetent yet.</p>
+	{% endif %}
 
 <!--Footer-->
 	<div class="footer">
-		<h5>Assassins' Guild {YEAR}</h5>
+		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
 	</div>
 </div>
 </div>
@@ -31,4 +69,5 @@
 <script>
 	includeHTML();
 </script>
-</body></html>
+</body>
+</html>
