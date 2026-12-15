@@ -24,11 +24,25 @@
 		This is the <b>List of Bountied players</b>. Being on this list does not make a player a licit target where they might otherwise not. If you're a regular assassin and do not have them as a target, and this player is not Wanted or Incompetent, you will go Wanted for killing them! But maybe the bounty is worth it...?
 	</p>
 
-	{TABLE_OPTIONAL}
+	{% if BountyPlugin.bounties %}
+		<table xmlns="" class="playerlist">
+			<tr><th>TARGET</th><th>BOUNTY POSTER</th><th>ALLEGED TRANSGRESSION</th><th>REWARD</th></tr>
+			{% for bounty in BountyPlugin.bounties %}
+				<tr>
+					<td>{{bounty.target_name()}}</td>
+					<td>{{bounty.placer_name()}}</td>
+					<td>{{bounty.crime}}</td>
+					<td>{{bounty.reward}}</td>
+				</tr>
+			{% endfor %}
+		</table>
+	{% else %}
+		<p>Ah, no bounties yet.</p>
+	{% endif %}
 
 	<!--Footer-->
 	<div class="footer">
-		<h5>Assassins' Guild {YEAR}</h5>
+		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
 	</div>
 </div>
 </div>

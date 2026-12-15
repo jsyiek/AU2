@@ -30,11 +30,6 @@ ROW_TEMPLATE = """
 
 BOUNTIES_NAVBAR_ENTRY = NavbarEntry("bounties.html", "Bounties", -1)
 
-BOUNTIES_PAGE_TEMPLATE: str
-with open(os.path.join(ROOT_DIR, "plugins", "custom_plugins", "html_templates", "bounties.html"), "r", encoding="utf-8",
-          errors="ignore") as F:
-    BOUNTIES_PAGE_TEMPLATE = F.read()
-
 BOUNTYPLUGIN_IDENTIFIER = "BountyPlugin"
 
 @dataclass_json
@@ -49,6 +44,15 @@ class Bounty:
     crime: str = "No crime set."
     reward: str = "No reward set."
     active: bool = True
+
+    def target_name(self) -> str:
+        if not self.target_str and self.target_id:
+            return ASSASSINS_DATABASE.get(self.target_id).real_name
+        else:
+            return self.target_str
+
+    def placer_name(self) -> str:
+        return ASSASSINS_DATABASE.assassins[self.placer_id].real_name
 
     def __post_init__(self):
         self.identifier = self.identifier or f"({GENERIC_STATE_DATABASE.get_unique_str()}) {self.target_id[0:8]} from {self.placer_id[0:8]}"
@@ -151,37 +155,15 @@ class BountyPlugin(AbstractPlugin):
             )
         ]
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, data, pages) -> List[HTMLComponent]:
         bounties_dict = GENERIC_STATE_DATABASE.arb_state.setdefault(self.identifier, {}).setdefault("bounties", {})
         bounties = [Bounty.from_id_and_dict(identifier, bounties_dict[identifier]) for identifier in bounties_dict]
         bounties = [b for b in bounties if b.active]
 
-        table_str = "<p>Ah, no bounties yet.</p>"
-        if bounties:
-            rows = []
-            for b in bounties:
-                if not b.target_str and b.target_id:
-                    target_str = ASSASSINS_DATABASE.get(b.target_id).real_name
-                else:
-                    target_str = b.target_str
-                rows.append(
-                    ROW_TEMPLATE.format(
-                        TARGET_NAME=target_str,
-                        PLACER_NAME=ASSASSINS_DATABASE.assassins[b.placer_id].real_name,
-                        CRIME=b.crime,
-                        REWARD=b.reward
-                    )
-                )
-            table_str = TABLE_TEMPLATE.format(ROWS="\n".join(rows))
-            navbar_entries.append(BOUNTIES_NAVBAR_ENTRY)
+        data.setdefault(self.identifier, {})["bounties"] = bounties
 
-        with open(WEBPAGE_WRITE_LOCATION / BOUNTIES_NAVBAR_ENTRY.url, "w+", encoding="utf-8") as F:
-            F.write(
-                BOUNTIES_PAGE_TEMPLATE.format(
-                    YEAR=get_now_dt().year,
-                    TABLE_OPTIONAL=table_str
-                )
-            )
+        pages.append((BOUNTIES_NAVBAR_ENTRY, "bounties.html"))
+
         return [Label("[BOUNTY] Success!")]
 
     def get_bounty_ids(self):
