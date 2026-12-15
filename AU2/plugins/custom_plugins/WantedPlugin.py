@@ -18,14 +18,6 @@ from AU2.plugins.util.CityWatchRankManager import CityWatchRankManager, AUTO_RAN
     DEFAULT_RANKS, DEFAULT_CITY_WATCH_RANK
 from AU2.plugins.util.WantedManager import WantedManager
 
-PLAYER_TABLE_ROW_TEMPLATE = "<tr><td>{REAL_NAME}</td><td>{PSEUDONYMS}</td><td>{ADDRESS}</td><td>{COLLEGE}</td><td>{WATER_STATUS}</td><td>{CRIME}</td><td>{REDEMPTION}</td><td>{NOTES}</td></tr>"
-CITY_WATCH_TABLE_ROW_TEMPLATE = "<tr><td>{RANK}</td><td>{REAL_NAME}</td><td>{PSEUDONYMS}</td><td>{ADDRESS}</td><td>{COLLEGE}</td><td>{WATER_STATUS}</td><td>{CRIME}</td><td>{REDEMPTION}</td><td>{NOTES}</td></tr>"
-DEAD_PLAYER_TABLE_ROW_TEMPLATE = """<tr><td>{REAL_NAME}</td><td>{PSEUDONYMS}</td><td>{CRIME}</td></tr>"""
-DEAD_CORRUPT_CITY_WATCH_TABLE_ROW_TEMPLATE = """<tr><td>{RANK}</td><td>{REAL_NAME}</td><td>{PSEUDONYMS}</td><td>{CRIME}</td></tr>"""
-
-NO_WANTED_PLAYERS = """<p xmlns="">Nobody is Wanted at the moment. What a bunch of law-abiding assassins.</p>"""
-NO_DEAD_WANTED_PLAYERS = """<p xmlns="">No Wanted players have been killed... yet.</p>"""
-
 WANTED_NAVBAR_ENTRY = NavbarEntry("wanted.html", "Wanted list", 1)
 
 
@@ -142,6 +134,7 @@ class WantedPlugin(AbstractPlugin):
         data[self.identifier]["wanted_deaths"] = wanted_player_deaths
         data[self.identifier]["corrupt_deaths"] = wanted_city_watch_deaths
 
+        # TODO: move navbar gen into templates!
         pages.append((WANTED_NAVBAR_ENTRY, "wanted.html"))
 
         messages.append(Label("[WANTED] Success!"))

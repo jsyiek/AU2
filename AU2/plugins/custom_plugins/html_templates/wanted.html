@@ -19,7 +19,10 @@
 
 	<!--Main Content-->   <h2>Wanted List</h2>
 
+	{% set any_tables = False %}
+
 	{% if WantedPlugin.wanted %}
+		{% set any_tables = True %}
 		<p xmlns="">This is the <b>List of Wanted players</b>.</p>
 		<table xmlns="" class="playerlist">
     		<tr>
@@ -49,6 +52,7 @@
 	{% endif %}
 
 	{% if WantedPlugin.corrupt %}
+	{% set any_tables = True %}
 	<p xmlns="">Those that were corrupted by the dark side of the city watch....</p>
 	<table xmlns="" class="playerlist">
 		<tr>
@@ -84,6 +88,7 @@
 	{% endif %}
 
 	{% if WantedPlugin.wanted_deaths or WantedPlugin.corrupt_deaths %}
+		{% set any_tables = True %}
 		<p xmlns="">Here are the names of those that paid the price for their crimes...</p>
 		{% if WantedPlugin.wanted_deaths %}
 		<table xmlns="" class="playerlist">
@@ -122,6 +127,10 @@
 		</table>
 		{% endif %}
 
+	{% endif %}
+
+	{% if not any_tables %}
+	<p xmlns="">Nobody is Wanted at the moment. What a bunch of law-abiding assassins.</p>
 	{% endif %}
 
 <!--Footer-->
