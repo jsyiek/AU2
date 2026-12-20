@@ -52,12 +52,42 @@ PYTHON_BIN="{os.path.abspath(DIR_NAME)}/{VENV_FOLDER_NAME}/bin/python3"
 EASY_RUN_MAC_NAME = "au2_mac"
 EASY_RUN_MAC_LOCATION = os.path.join(DIR_NAME, EASY_RUN_MAC_NAME)
 
+# Graphical interface launchers. The GUI opens in the web browser; the launcher's window must stay open while it runs.
+GUI_RUN_WINDOWS = f"""
+@echo off
+setlocal
+
+REM Get the path of the folder where the batch file is located
+set "SCRIPT_DIR=%~dp0"
+
+REM Run the AU2 graphical interface using the Python environment in the same folder
+"%SCRIPT_DIR%{VENV_FOLDER_NAME}\\Scripts\\au2_gui.exe"
+
+endlocal
+"""
+GUI_RUN_WINDOWS_NAME = "au2_gui_win.bat"
+
+GUI_RUN_MAC = f"""#!/bin/bash
+
+# Set the path to the Python executable in the subfolder
+PYTHON_BIN="{os.path.abspath(DIR_NAME)}/{VENV_FOLDER_NAME}/bin/python3"
+
+# Run the AU2 graphical interface (it opens in your web browser)
+"$PYTHON_BIN" -m AU2.frontends.gui
+"""
+# .command files can be double-clicked in macOS Finder; they work as ordinary shell scripts on Linux too
+GUI_RUN_MAC_NAME = "au2_gui.command"
+
 if windows:
     loc = EASY_RUN_WINDOWS_LOCATION
     src = EASY_RUN_WINDOWS
+    gui_loc = os.path.join(DIR_NAME, GUI_RUN_WINDOWS_NAME)
+    gui_src = GUI_RUN_WINDOWS
 else:
     loc = EASY_RUN_MAC_LOCATION
     src = EASY_RUN_MAC
+    gui_loc = os.path.join(DIR_NAME, GUI_RUN_MAC_NAME)
+    gui_src = GUI_RUN_MAC
 
 
 def parse_args():
@@ -104,13 +134,15 @@ try:
 
         print("Source has been set up.")
 
-        with open(loc, "w+") as F:
-            F.write(src)
-        if not windows:
-            st = os.stat(loc)
-            os.chmod(loc, st.st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        for launcher, launcher_src in ((loc, src), (gui_loc, gui_src)):
+            with open(launcher, "w+") as F:
+                F.write(launcher_src)
+            if not windows:
+                st = os.stat(launcher)
+                os.chmod(launcher, st.st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
-        print(f"In future, use {loc} to launch AU2.")
+        print(f"In future, use {loc} to launch AU2 in the terminal,")
+        print(f"or {gui_loc} to launch the graphical interface (it opens in your web browser).")
         print("Finished.")
         time.sleep(120)
         exit()

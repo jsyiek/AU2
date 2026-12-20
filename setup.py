@@ -11,11 +11,13 @@ setuptools.setup(
     author_email="",
     packages=setuptools.find_packages(include=['AU2*']),
     include_package_data=True,
+    package_data={'AU2.frontends.gui': ['static/*']},
     install_requires=reqs,
     python_requires='>=3.11',
     entry_points={
         'console_scripts': [
             "au2 = AU2.__main__:safe_main",
+            "au2_gui = AU2.frontends.gui.server:main",
             "au2_packager = AU2.frontends.au2_packager:main"
         ],
     },

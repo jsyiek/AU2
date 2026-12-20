@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AU2</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="brand">
+        <span class="brand-mark">AU2</span>
+        <span class="brand-name">Auto-Umpire</span>
+      </div>
+      <input id="menu-search" type="search" placeholder="Search actions…" aria-label="Search actions" autocomplete="off">
+      <nav id="menu" aria-label="Actions"><p class="muted pad">Loading…</p></nav>
+      <div class="sidebar-foot">
+        <button id="reload-menu" type="button" class="ghost small">Reload menu</button>
+        <button id="quit" type="button" class="ghost small">Quit AU2</button>
+      </div>
+    </aside>
+
+    <main id="main" tabindex="-1">
+      <div id="view"></div>
+    </main>
+
+    <section id="console" class="collapsed" aria-label="Output">
+      <header>
+        <button id="console-toggle" type="button" class="ghost small" aria-expanded="false">Output <span id="console-count" class="badge" hidden></span></button>
+        <span id="status" class="muted" role="status" aria-live="polite"></span>
+        <button id="console-clear" type="button" class="ghost small">Clear</button>
+      </header>
+      <pre id="console-log"></pre>
+    </section>
+  </div>
+
+  <div id="modal-root"></div>
+  <noscript>AU2 needs JavaScript enabled in your browser.</noscript>
+</body>
+</html>
