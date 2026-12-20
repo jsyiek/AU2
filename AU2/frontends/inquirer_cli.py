@@ -12,11 +12,20 @@ import editor
 import html5lib
 import inquirer
 import tabulate
+from readchar import key
 
 from inquirer.errors import ValidationError, EndOfInput
 
-from AU2 import TIMEZONE
+from AU2 import TIMEZONE, __version__, updater
+
+# Fix ANSI rendering in old Windows terminals
+try:
+    from colorama import just_fix_windows_console
+    just_fix_windows_console()
+except Exception:
+    pass
 from AU2.database.AssassinsDatabase import ASSASSINS_DATABASE
+from AU2.database.GenericStateDatabase import GENERIC_STATE_DATABASE
 from AU2.database import save_all_databases
 from AU2.html_components import HTMLComponent
 from AU2.html_components.DependentComponents.AssassinDependentTransferEntry import AssassinDependentTransferEntry
@@ -1057,14 +1066,23 @@ def replace_overrides(component_list: List[HTMLComponent], existing_overrides={}
     return final
 
 
-def main():
-    # this fixes rendering of ANSI codes in old Windows terminals
-    # if it fails we don't want it to cause a crash though
+def print_update_notice():
+    """Tells the user if a newer release exists. Never fails, and gives up quickly when offline."""
     try:
-        from colorama import just_fix_windows_console
-        just_fix_windows_console()
-    except:
+        update = updater.check_for_update(__version__, timeout=3)
+        if update:
+            tag = update["tag_name"].lstrip("v")
+            if GENERIC_STATE_DATABASE.plugin_map.get("AutoUpdatePlugin", False):
+                how = "Select 'Check for updates' from the menu to update."
+            else:
+                how = "Enable the AutoUpdatePlugin in the plugin settings, then select 'Check for updates' to update."
+            print(f"\n  [UPDATE] AU2 {tag} is available (you have {__version__}). {how}\n")
+    except Exception:
         pass
+
+
+def main():
+    print_update_notice()
 
     while True:
         core_plugin: CorePlugin = PLUGINS["CorePlugin"]
@@ -1142,7 +1160,16 @@ def main():
             print("Saving databases...")
             save_all_databases()
 
-from readchar import key
+            if updater.RESTART_REQUIRED:
+                # the code on disk no longer matches what is running, so don't carry on
+                print("AU2 has been updated. Please restart AU2 to use the new version.")
+                try:
+                    input("Press Enter to exit.")
+                except (EOFError, KeyboardInterrupt):
+                    pass
+                exit()
+
+
 def key_addons(f):
     """Wrapper function adding extra key handling to List.process_input or Checkbox.process_input"""
     def g(self, pressed):
