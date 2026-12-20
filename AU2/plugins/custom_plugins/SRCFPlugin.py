@@ -6,7 +6,6 @@ import time
 import pathlib
 from typing import Optional, List
 
-import inquirer
 import paramiko
 
 from AU2 import BASE_WRITE_LOCATION
@@ -30,6 +29,7 @@ from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.constants import WEBPAGE_WRITE_LOCATION
 from AU2.plugins.util.DeathManager import DeathManager
 from AU2.plugins.util.date_utils import get_now_dt
+from AU2.plugins.util.prompts import prompt_choose, prompt_confirm, prompt_password, prompt_text
 
 from socket import gaierror
 
@@ -268,27 +268,20 @@ class SRCFPlugin(AbstractPlugin):
         """
         if self.logged_in:
             return self.__exports
+        username = ""
         while True:
-            questions = [
-                inquirer.Text("username", "(SRCF Plugin) Enter your SRCF username"),
-                inquirer.Password("password", "*", message="(SRCF Plugin) Enter your SRCF password")
-            ]
-            answers = {}
-            i = 0
-            while i < len(questions):
-                a = inquirer.prompt([questions[i]])
-                if a is None:
-                    if i == 0:
-                        return self._failed_login()
-                    i -= 1
-                    continue
-                answers.update(a)
-                i += 1
+            # cancelling the username prompt abandons the login;
+            # cancelling the password prompt goes back to the username prompt
+            username = prompt_text("(SRCF Plugin) Enter your SRCF username", default=username)
+            if username is None:
+                return self._failed_login()
+            password = prompt_password("(SRCF Plugin) Enter your SRCF password")
+            if password is None:
+                continue
 
-            success = self._execute_login(answers["username"], answers["password"])
+            success = self._execute_login(username, password)
             if not success:
-                a = inquirer.prompt([inquirer.Confirm("retry", message="(SRCF Plugin) Re-attempt login?")])
-                if not a or not a["retry"]:
+                if not prompt_confirm("(SRCF Plugin) Re-attempt login?", default=True):
                     return self._failed_login()
                 continue
             break
@@ -755,13 +748,8 @@ class SRCFPlugin(AbstractPlugin):
             remote_gsd = GenericStateDatabase.from_json(dump)
             os.remove(localpath)
             if remote_gsd.uniqueId > GENERIC_STATE_DATABASE.uniqueId:
-                print("[SRCF Plugin] Your databases appear to be BEHIND the copies on SRCF. "
-                      "Do you want to bring the LOCAL copies up to date?")
-                a = inquirer.prompt([inquirer.Confirm(
-                    "confirm",
-                    default=True)
-                ])
-                if a is not None and a["confirm"]:
+                if prompt_confirm("[SRCF Plugin] Your databases appear to be BEHIND the copies on SRCF. "
+                                  "Do you want to bring the LOCAL copies up to date?", default=True):
                     for database in self._find_jsons(BASE_WRITE_LOCATION):
                         localpath = os.path.join(BASE_WRITE_LOCATION, database)
                         remotepath = REMOTE_DATABASE_LOCATION / database
@@ -774,13 +762,8 @@ class SRCFPlugin(AbstractPlugin):
                     print("[SRCF Plugin] Did not update LOCAL copies.")
 
             elif remote_gsd.uniqueId < GENERIC_STATE_DATABASE.uniqueId:
-                print("[SRCF Plugin] Your databases appear to be AHEAD of the copies on SRCF. "
-                      "Do you want to bring the REMOTE copies up to date?")
-                a = inquirer.prompt([inquirer.Confirm(
-                    "confirm",
-                    default=True)
-                ])
-                if a is not None and a["confirm"]:
+                if prompt_confirm("[SRCF Plugin] Your databases appear to be AHEAD of the copies on SRCF. "
+                                  "Do you want to bring the REMOTE copies up to date?", default=True):
                     for database in self._find_jsons(BASE_WRITE_LOCATION):
                         localpath = os.path.join(BASE_WRITE_LOCATION, database)
                         remotepath = REMOTE_DATABASE_LOCATION / database
@@ -794,16 +777,14 @@ class SRCFPlugin(AbstractPlugin):
             else:
                 print("[SRCF Plugin] Your local database APPEARS up to date. This may be the case if only small "
                       "changes were made.")
-                print("[SRCF Plugin] Do you want to download remote copies, upload local copies, or do nothing?")
-                a = inquirer.prompt([inquirer.List(
-                    "confirm",
-                    message="Choices",
+                choice = prompt_choose(
+                    "[SRCF Plugin] Do you want to download remote copies, upload local copies, or do nothing?",
                     choices=["Download", "Upload", "Nothing"],
-                    default="Nothing")
-                ])
-                if a is None or a["confirm"] == "Nothing":
+                    default="Nothing"
+                )
+                if choice is None or choice == "Nothing":
                     print("[SRCF Plugin] No changes made.")
-                elif a["confirm"] == "Download":
+                elif choice == "Download":
                     for database in self._find_jsons(BASE_WRITE_LOCATION):
                         localpath = os.path.join(BASE_WRITE_LOCATION, database)
                         remotepath = REMOTE_DATABASE_LOCATION / database
@@ -812,7 +793,7 @@ class SRCFPlugin(AbstractPlugin):
                         sftp.get(str(remotepath), localpath)
                         self._log_to(sftp, ACCESS_LOG, f"Read {database}")
                     print("[SRCF Plugin] Success!")
-                elif a["confirm"] == "Upload":
+                elif choice == "Upload":
                     for database in self._find_jsons(BASE_WRITE_LOCATION):
                         localpath = os.path.join(BASE_WRITE_LOCATION, database)
                         remotepath = REMOTE_DATABASE_LOCATION / database

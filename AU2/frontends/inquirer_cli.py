@@ -9,7 +9,6 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from typing import Any, Dict, List, Optional, Tuple
 
 import editor
-import html5lib
 import inquirer
 import tabulate
 
@@ -19,6 +18,7 @@ from AU2 import TIMEZONE
 from AU2.database.AssassinsDatabase import ASSASSINS_DATABASE
 from AU2.database import save_all_databases
 from AU2.html_components import HTMLComponent
+from AU2.html_components.component_utils import is_valid_html, merge_dependency, replace_overrides
 from AU2.html_components.DependentComponents.AssassinDependentTransferEntry import AssassinDependentTransferEntry
 from AU2.html_components.DependentComponents.KillDependentSelector import KillDependentSelector
 from AU2.html_components.MetaComponents.ComponentOverride import ComponentOverride
@@ -59,7 +59,7 @@ from AU2.html_components.SpecialComponents.TeamsEditor import TeamsEditor
 from AU2.plugins.AbstractPlugin import Export, DangerousConfigExport
 from AU2.plugins.CorePlugin import PLUGINS, CorePlugin
 from AU2.plugins.util.date_utils import get_now_dt, DATETIME_FORMAT
-from AU2.plugins.util.game import escape_format_braces, soft_escape
+from AU2.plugins.util.game import escape_format_braces
 
 
 def datetime_validator(_, current) -> bool:
@@ -86,17 +86,15 @@ def optional_datetime_validator(_, current) -> bool:
 
 
 def html_validator(_, to_validate: str) -> bool:
-    parser = html5lib.HTMLParser(strict=True)
-    try:
-        parser.parse(f"<!DOCTYPE html>{to_validate}")
-    except Exception:
+    if not is_valid_html(to_validate):
         raise ValidationError("", reason="Invalid HTML")
     return True
 
 
 def soft_html_validator(_, to_validate: str) -> bool:
-    to_validate = soft_escape(to_validate)
-    return html_validator(_, to_validate)
+    if not is_valid_html(to_validate, soft=True):
+        raise ValidationError("", reason="Invalid HTML")
+    return True
 
 
 # TODO: Create a generic type validator
@@ -997,64 +995,6 @@ def render(html_component, dependency_context={}):
 
     else:
         raise Exception("Unknown component type:", type(html_component))
-
-
-def move_dependent_to_front(dependency: Dependency) -> None:
-    # only the required element should have score False(=0) (and the rest True(=1))
-    dependency.htmlComponents.sort(key=lambda h: h.identifier != dependency.dependentOn)
-    assert (dependency.htmlComponents[0].identifier == dependency.dependentOn)
-
-
-def merge_dependency(component_list: List[HTMLComponent]) -> List[HTMLComponent]:
-    final = []
-    deps: List[Dependency] = []
-    for c in component_list:
-        if isinstance(c, Dependency):
-            deps.append(c)
-        else:
-            final.append(c)
-    deps.sort(key=lambda d: d.dependentOn)
-    if deps:
-        d1 = deps[0]
-        for d2 in deps[1:]:
-            if d1.dependentOn == d2.dependentOn:
-                d1.htmlComponents += d2.htmlComponents
-            else:
-                final.insert(0, d1)
-                move_dependent_to_front(d1)
-                d1 = d2
-        final.insert(0, d1)
-        # merge nested dependencies
-        for c in final:
-            if isinstance(c, Dependency):
-                c.htmlComponents = merge_dependency(c.htmlComponents)
-        move_dependent_to_front(d1)
-
-    return final
-
-
-def replace_overrides(component_list: List[HTMLComponent], existing_overrides={}) -> List[HTMLComponent]:
-    override_map: Dict[str, ComponentOverride]
-    if not existing_overrides:
-        override_map = {o.overrides: o for o in component_list
-                        if isinstance(o, ComponentOverride)}
-    else:
-        override_map = existing_overrides
-
-    others: List[HTMLComponent] = [o for o in component_list if not isinstance(o, ComponentOverride)]
-    final = []
-
-    for component in others:
-        if isinstance(component, Dependency):
-            component.htmlComponents = replace_overrides(component.htmlComponents, override_map)
-            final.append(component)
-        elif component.identifier in override_map:
-            override_map[component.identifier].replacement_effects(component,
-                                                                   override_map[component.identifier].replace_with)
-            final.append(override_map[component.identifier].replace_with)
-        else:
-            final.append(component)
-    return final
 
 
 def main():
