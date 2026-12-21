@@ -6,8 +6,8 @@ name: Release AU2
 #   3. publish: only if every build succeeded: assemble every asset and create the release as a
 #               draft, then push the version bump, then publish the draft at the bump commit.
 # Everything that can fail happens before the bump is pushed, so a failure never leaves a version
-# bump without a release. Re-running a failed publish job is safe: it replaces a leftover draft and
-# reuses a bump commit that an earlier attempt already pushed.
+# bump without a release. Re-running is safe ("failed jobs" or "all jobs"): a leftover draft is
+# replaced, and a bump commit that an earlier attempt already pushed is reused rather than bumped again.
 
 on:
   workflow_dispatch:
@@ -48,6 +48,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target_branch }}
+          fetch-depth: 2  # to resume from the parent of a pushed-but-unpublished bump commit
 
       - name: Calculate new version
         id: version
@@ -60,6 +61,24 @@ jobs:
           if not m:
               raise SystemExit("Could not parse version from AU2/__version__.py")
           major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+          current = f"{major}.{minor}.{patch}"
+
+          def git(*args):
+              return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
+
+          def is_draft(tag):
+              result = subprocess.run(["gh", "release", "view", tag, "--json", "isDraft", "-q", ".isDraft"],
+                                      capture_output=True, text=True)
+              return result.returncode == 0 and result.stdout.strip() == "true"
+
+          # Resume an earlier run that pushed its version bump but failed before publishing
+          # (e.g. "Re-run all jobs"): release that version instead of bumping again and skipping it.
+          if git("log", "-1", "--format=%s") == f"Bump version to {current}" and is_draft(f"v{current}"):
+              sha = git("rev-parse", "HEAD^")  # publish finds and reuses the bump commit after this
+              print(f"Resuming unpublished release v{current} (bump commit already pushed)")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write(f"version={current}\ntag=v{current}\nsha={sha}\n")
+              raise SystemExit(0)
 
           bump = os.environ["BUMP"]
           if bump == "major":
@@ -74,9 +93,8 @@ jobs:
           while True:
               version = f"{major}.{minor}.{patch}"
               tag = f"v{version}"
-              result = subprocess.run(["gh", "release", "view", tag, "--json", "isDraft", "-q", ".isDraft"],
-                                      capture_output=True, text=True)
-              if result.returncode != 0 or result.stdout.strip() == "true":
+              result = subprocess.run(["gh", "release", "view", tag], capture_output=True, text=True)
+              if result.returncode != 0 or is_draft(tag):
                   break
               print(f"Tag {tag} already exists, trying next...")
               if bump == "major":
@@ -86,7 +104,7 @@ jobs:
               else:
                   patch += 1
 
-          sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+          sha = git("rev-parse", "HEAD")
           print(f"Selected version: {version} (tag: {tag}) from {sha}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"version={version}\ntag={tag}\nsha={sha}\n")
@@ -122,6 +140,7 @@ jobs:
       - name: Build source package
         # Kept as a fallback for platforms without an installer (requires Python 3.11+).
         run: |
+          sed -i "s/__version__ = \".*\"/__version__ = \"$VERSION\"/" AU2/__version__.py
           pip install pytz
           python -m AU2.frontends.au2_packager --version-name "$VERSION" --dest "${{ runner.temp }}/source"
           mkdir -p release
@@ -183,7 +202,6 @@ jobs:
             echo "RELEASE_SHA=$EXISTING" >> "$GITHUB_ENV"
             exit 0
           fi
-          sed -i "s/__version__ = \".*\"/__version__ = \"$VERSION\"/" AU2/__version__.py
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add AU2/__version__.py

@@ -5,6 +5,8 @@ Frozen builds can silently lose things that work fine from source: modules that 
 dynamically (plugins), data files (HTML templates) and lazily-imported optional dependencies
 (the kill graph silently skips itself if pyvis is missing). This checks all of those.
 """
+import pkgutil
+import ssl
 import sys
 
 
@@ -21,8 +23,17 @@ def run_self_test() -> int:
     # works without a real terminal, e.g. on a CI runner
     import AU2.frontends.inquirer_cli  # noqa: F401
     import blessed
+    import jinxed.terminfo
     blessed.Terminal()
     print("Interactive UI imports OK")
+    print(f"Terminal definitions: {len(list(pkgutil.iter_modules(jinxed.terminfo.__path__)))}")
+
+    # HTTPS needs CA certificates (frozen builds bring their own via certifi, see au2_launcher.py);
+    # only enforced when frozen, since some source Python installs legitimately have none configured
+    if getattr(sys, "frozen", False) and ssl.create_default_context().cert_store_stats()["x509_ca"] == 0:
+        print("TLS certificates MISSING")
+        return 1
+    print("TLS certificates OK")
 
     # optional dependencies used by the kill graph visualiser (ScoringPlugin)
     from pyvis.network import Network

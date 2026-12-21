@@ -28,11 +28,12 @@ for dirpath, dirnames, filenames in os.walk(AU2_DIR):
         elif not filename.startswith(".") and not filename.endswith((".pyc", ".pyo")):
             datas.append((os.path.join(dirpath, filename), rel_dir))
 
-if sys.platform == "win32":
-    # blessed (used by inquirer) loads its Windows terminal definitions dynamically
-    hiddenimports += collect_submodules("jinxed")
+# blessed (used by inquirer) loads terminal definitions from jinxed dynamically, by $TERM
+hiddenimports += collect_submodules("jinxed")
+hiddenimports += ["certifi"]  # imported by the launcher only in frozen builds
 
 datas += collect_data_files("pyvis")  # pyvis ships HTML/JS templates for the kill graph
+datas += collect_data_files("certifi")  # CA bundle (cacert.pem)
 datas += copy_metadata("readchar")  # readchar (used by inquirer) reads its own version at import time
 
 version_info = None
