@@ -89,7 +89,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r packaging/requirements-build.txt
+          # Never compile the crypto packages from source: a source build links against the runner's
+          # (Homebrew) OpenSSL, which clashes with the libssl that PyInstaller bundles from Python itself.
+          # Wheels statically link OpenSSL. Where the newest release has no wheel (e.g. Intel macOS),
+          # pip falls back to the newest one that does.
+          pip install --only-binary=cryptography,bcrypt,cffi,pynacl \
+            -r requirements.txt -r packaging/requirements-build.txt
 
       - name: Build with PyInstaller
         run: pyinstaller packaging/au2.spec --noconfirm
