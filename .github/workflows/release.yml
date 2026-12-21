@@ -1,5 +1,12 @@
 name: Release AU2
 
+# Release flow:
+#   1. prepare: work out the new version number (nothing is committed yet)
+#   2. build:   build + smoke-test installers for every platform (build.yml)
+#   3. publish: only if every build succeeded, commit the version bump, then create the
+#               GitHub release with all installers, a source zip and SHA256 checksums attached.
+# A failed build therefore never leaves behind a version bump without a release.
+
 on:
   workflow_dispatch:
     inputs:
@@ -20,59 +27,52 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  prepare:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      BUMP: ${{ inputs.bump || 'patch' }}
-      TARGET_BRANCH: ${{ inputs.target_branch || github.head_ref || 'master' }}
-      IS_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
+      BUMP: ${{ inputs.bump }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.version.outputs.sha }}
     steps:
       - name: Checkout target branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.TARGET_BRANCH }}
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+          ref: ${{ inputs.target_branch }}
 
       - name: Calculate new version
+        id: version
         run: |
           python3 << 'PYEOF'
           import os, re, subprocess
 
-          # Read current version from setup.py
-          with open("setup.py") as f:
-              content = f.read()
-          m = re.search(r"version='(\d+)\.(\d+)\.(\d+)'", content)
+          with open("AU2/__version__.py") as f:
+              m = re.search(r'__version__ = "(\d+)\.(\d+)\.(\d+)"', f.read())
           if not m:
-              raise SystemExit("Could not parse version from setup.py")
+              raise SystemExit("Could not parse version from AU2/__version__.py")
           major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
 
           bump = os.environ["BUMP"]
           if bump == "major":
-              major += 1
-              minor = 0
-              patch = 0
+              major, minor, patch = major + 1, 0, 0
           elif bump == "minor":
-              minor += 1
-              patch = 0
-          elif bump == "patch":
+              minor, patch = minor + 1, 0
+          else:
               patch += 1
 
-          # Dedup: keep incrementing if tag already exists
+          # Dedup: keep incrementing if the release already exists
           while True:
               version = f"{major}.{minor}.{patch}"
               tag = f"v{version}"
-              result = subprocess.run(
-                  ["gh", "release", "view", tag],
-                  capture_output=True, text=True
-              )
+              result = subprocess.run(["gh", "release", "view", tag], capture_output=True, text=True)
               if result.returncode != 0:
-                  # Tag does not exist — we can use it
                   break
               print(f"Tag {tag} already exists, trying next...")
               if bump == "major":
@@ -82,43 +82,98 @@ jobs:
               else:
                   patch += 1
 
-          print(f"Selected version: {version} (tag: {tag})")
-
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"VERSION={version}\n")
-              env.write(f"TAG={tag}\n")
+          sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+          print(f"Selected version: {version} (tag: {tag}) from {sha}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"version={version}\ntag={tag}\nsha={sha}\n")
           PYEOF
 
-      - name: Update version in setup.py
-        if: env.IS_DISPATCH == 'true'
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      TARGET_BRANCH: ${{ inputs.target_branch }}
+    steps:
+      - name: Checkout built commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Commit version bump
+        # Pushing fails (and so nothing is released) if the branch moved on since the build started.
         run: |
-          sed -i "s/version='.*'/version='$VERSION'/" setup.py
+          sed -i "s/__version__ = \".*\"/__version__ = \"$VERSION\"/" AU2/__version__.py
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add setup.py
+          git add AU2/__version__.py
           git commit -m "Bump version to $VERSION"
-          git push origin HEAD:${{ env.TARGET_BRANCH }}
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: Install dependencies
-        run: pip install pytz
-
-      - name: Run packager
+      - name: Build source package
+        # Kept as a fallback for platforms without an installer (requires Python 3.11+).
         run: |
-          python -m AU2.frontends.au2_packager \
-            --version-name "$VERSION" \
-            --dest "${{ runner.temp }}/release"
-          ls -lh "${{ runner.temp }}/release/au2-v${VERSION}.zip"
+          pip install pytz
+          python -m AU2.frontends.au2_packager --version-name "$VERSION" --dest "${{ runner.temp }}/source"
+          mkdir -p release
+          mv "${{ runner.temp }}/source/au2-v${VERSION}.zip" "release/AU2-${VERSION}-source.zip"
 
-      - name: Create GitHub Release
-        if: env.IS_DISPATCH == 'true'
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: release
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: release
         run: |
-          LATEST_FLAG=""
-          if [ "${{ env.TARGET_BRANCH }}" = "master" ]; then
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub release
+        run: |
+          cat > notes.md << EOF
+          ## Download
+
+          | Platform | File |
+          |---|---|
+          | Windows (64-bit) | \`AU2-${VERSION}-windows-x64-setup.exe\` |
+          | macOS (Apple Silicon) | \`AU2-${VERSION}-macos-arm64.dmg\` |
+          | macOS (Intel) | \`AU2-${VERSION}-macos-x64.dmg\` |
+          | Linux (64-bit) | \`AU2-${VERSION}-linux-x64.tar.gz\` |
+          | Anything else (needs Python 3.11+) | \`AU2-${VERSION}-source.zip\` |
+
+          No Python installation is needed for the Windows, macOS and Linux downloads.
+          Your AU2 database is stored separately in your home folder, so upgrading or uninstalling never affects it.
+
+          > **First launch:** these builds are not yet code-signed.
+          > On Windows, if SmartScreen appears, click **More info → Run anyway**.
+          > On macOS, if AU2 "cannot be opened", go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+          EOF
+          LATEST_FLAG="--latest=false"
+          if [ "$TARGET_BRANCH" = "master" ]; then
             LATEST_FLAG="--latest"
           fi
-          gh release create "$TAG" \
-            "${{ runner.temp }}/release/au2-v${VERSION}.zip" \
+          gh release create "$TAG" release/* \
             --title "AU2 $TAG" \
+            --notes-file notes.md \
             --generate-notes \
-            --target ${{ env.TARGET_BRANCH }} \
+            --target "$RELEASE_SHA" \
             $LATEST_FLAG

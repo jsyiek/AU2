@@ -1,0 +1,25 @@
+# Groups the automatically generated release notes by PR label.
+changelog:
+  exclude:
+    labels:
+      - wontfix
+      - duplicate
+      - invalid
+  categories:
+    - title: New features
+      labels:
+        - enhancement
+    - title: Bug fixes
+      labels:
+        - bug
+    - title: Usability
+      labels:
+        - usability
+    - title: Internal
+      labels:
+        - tech debt
+        - dev tools
+        - documentation
+    - title: Other changes
+      labels:
+        - "*"

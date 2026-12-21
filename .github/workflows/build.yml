@@ -1,0 +1,145 @@
+name: Build installers
+
+# Builds self-contained AU2 installers (no Python needed on the user's machine) for each platform
+# and smoke-tests them. Called by release.yml when releasing; also runs on PRs that could break packaging.
+
+on:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/release.yml"
+      - "requirements.txt"
+      - "setup.py"
+      - "AU2/__init__.py"
+      - "AU2/__main__.py"
+      - "AU2/__version__.py"
+      - "AU2/self_test.py"
+      - "AU2/plugins/CorePlugin.py"
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to stamp into the build (defaults to AU2/__version__.py)"
+        required: false
+        type: string
+      ref:
+        description: "Git ref to build"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-installers-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+          - os: macos-latest
+            target: macos-arm64
+          - os: macos-15-intel
+            target: macos-x64
+          - os: ubuntu-22.04  # oldest supported glibc, so the binary runs on more distros
+            target: linux-x64
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Stamp version
+        if: inputs.version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python - <<'EOF'
+          import os, re
+          path = "AU2/__version__.py"
+          with open(path) as f:
+              content = f.read()
+          with open(path, "w") as f:
+              f.write(re.sub(r'__version__ = ".*"', f'__version__ = "{os.environ["VERSION"]}"', content))
+          EOF
+
+      - name: Determine version
+        run: |
+          VERSION=$(python -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('AU2/__version__.py').read()).group(1))")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Building AU2 $VERSION for ${{ matrix.target }}"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r packaging/requirements-build.txt
+
+      - name: Build with PyInstaller
+        run: pyinstaller packaging/au2.spec --noconfirm
+
+      - name: Smoke-test build
+        # The frozen app must load exactly the same plugins (and render the kill graph) as the source.
+        run: |
+          python -m AU2 --self-test | tee source.txt
+          ./dist/au2/au2 --self-test | tee frozen.txt
+          diff source.txt frozen.txt
+
+      - name: Package (Windows installer)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          & $iscc "/DAppVersion=$env:VERSION" "/DSourceDir=$env:GITHUB_WORKSPACE\dist\au2" "/O$env:GITHUB_WORKSPACE\installers" packaging\windows\au2.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem installers\*.exe | Select-Object -First 1
+          $dir = "$env:RUNNER_TEMP\au2-install"
+          Start-Process -Wait -FilePath $installer.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`""
+          & "$dir\au2.exe" --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Installed AU2 failed its self-test" }
+          Start-Process -Wait -FilePath "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          if (Test-Path "$dir\au2.exe") { throw "Uninstaller left au2.exe behind" }
+
+      - name: Package (macOS disk image)
+        if: runner.os == 'macOS'
+        run: |
+          ARCH="${{ matrix.target }}"
+          packaging/macos/build_dmg.sh "$VERSION" "${ARCH#macos-}" dist installers
+
+      - name: Package (Linux tarball)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p installers
+          cp LICENSE dist/au2/LICENSE.txt
+          tar -czf "installers/AU2-$VERSION-linux-x64.tar.gz" -C dist au2
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.target }}
+          path: installers/*
+          if-no-files-found: error
