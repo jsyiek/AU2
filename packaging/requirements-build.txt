@@ -1,0 +1,2 @@
+pyinstaller>=6.10,<7
+certifi  # CA certificates for HTTPS in frozen builds (see packaging/au2_launcher.py)

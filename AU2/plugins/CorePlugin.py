@@ -1,5 +1,6 @@
-import glob
+import importlib
 import os.path
+import pkgutil
 
 from collections import defaultdict
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -52,9 +53,12 @@ def registered_plugin(plugin_class):
 
 PLUGINS = __PluginMap({})  # initialise first without any plugins to allow PLUGINS to be shared by other plugins
 
-for file in glob.glob(os.path.join(CUSTOM_PLUGINS_DIR, "*.py")):
-    name = os.path.splitext(os.path.basename(file))[0]
-    module = __import__(f"AU2.plugins.custom_plugins.{name}")
+# Discover plugins via pkgutil rather than globbing for .py files, so that discovery also works
+# in frozen (PyInstaller) builds, where the plugin source files do not exist on disk.
+for module_info in sorted(pkgutil.iter_modules([CUSTOM_PLUGINS_DIR]), key=lambda m: m.name):
+    if module_info.ispkg:  # e.g. html_templates
+        continue
+    importlib.import_module(f"AU2.plugins.custom_plugins.{module_info.name}")
 
 PLUGINS.update(AVAILABLE_PLUGINS)  # actually enable plugins
 

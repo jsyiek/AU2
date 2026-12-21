@@ -1,11 +1,16 @@
+import re
+
 import setuptools
+
+with open("AU2/__version__.py", "r") as version_file:
+    version = re.search(r'__version__ = "(.+?)"', version_file.read()).group(1)
 
 with open("requirements.txt", "r") as requirements:
     reqs = requirements.read().splitlines()
 
 setuptools.setup(
     name='Auto-Umpire 2',
-    version='1.7.1',
+    version=version,
     description="Software to run the Cambridge Assassins' Guild",
     author="B. M. Syiek, P. Jackson, and A. C. Newton",
     author_email="",

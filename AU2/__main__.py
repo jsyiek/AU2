@@ -13,6 +13,18 @@ if not sys.version_info >= PYTHON_VERSION_REQUIREMENT:
     exit()
 
 
+# lightweight flags handled before the interactive UI is loaded
+if "--version" in sys.argv[1:]:
+    from AU2.__version__ import __version__
+    print(f"AU2 {__version__}")
+    sys.exit(0)
+
+if "--self-test" in sys.argv[1:]:
+    # used by the release workflow to smoke-test packaged builds
+    from AU2.self_test import run_self_test
+    sys.exit(run_self_test())
+
+
 from AU2.frontends.inquirer_cli import main
 
 
