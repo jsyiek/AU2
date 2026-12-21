@@ -5,6 +5,7 @@ Frozen builds can silently lose things that work fine from source: modules that 
 dynamically (plugins), data files (HTML templates) and lazily-imported optional dependencies
 (the kill graph silently skips itself if pyvis is missing). This checks all of those.
 """
+import os
 import pkgutil
 import ssl
 import sys
@@ -30,7 +31,10 @@ def run_self_test() -> int:
 
     # HTTPS needs CA certificates (frozen builds bring their own via certifi, see au2_launcher.py);
     # only enforced when frozen, since some source Python installs legitimately have none configured
-    if getattr(sys, "frozen", False) and ssl.create_default_context().cert_store_stats()["x509_ca"] == 0:
+    if getattr(sys, "frozen", False) and (
+        not os.path.isfile(os.environ.get("SSL_CERT_FILE", ""))
+        or ssl.create_default_context().cert_store_stats()["x509_ca"] == 0
+    ):
         print("TLS certificates MISSING")
         return 1
     print("TLS certificates OK")

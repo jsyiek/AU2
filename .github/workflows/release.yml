@@ -6,8 +6,9 @@ name: Release AU2
 #   3. publish: only if every build succeeded: assemble every asset and create the release as a
 #               draft, then push the version bump, then publish the draft at the bump commit.
 # Everything that can fail happens before the bump is pushed, so a failure never leaves a version
-# bump without a release. Re-running is safe ("failed jobs" or "all jobs"): a leftover draft is
+# bump without a release. Re-running the run is safe ("failed jobs" or "all jobs"): a leftover draft is
 # replaced, and a bump commit that an earlier attempt already pushed is reused rather than bumped again.
+# A new run started while such an unpublished bump exists stops with instructions instead.
 
 on:
   workflow_dispatch:
@@ -39,6 +40,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       BUMP: ${{ inputs.bump }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -48,7 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target_branch }}
-          fetch-depth: 2  # to resume from the parent of a pushed-but-unpublished bump commit
+          fetch-depth: 50  # to find a pushed-but-unpublished bump commit
 
       - name: Calculate new version
         id: version
@@ -71,14 +73,23 @@ jobs:
                                       capture_output=True, text=True)
               return result.returncode == 0 and result.stdout.strip() == "true"
 
-          # Resume an earlier run that pushed its version bump but failed before publishing
-          # (e.g. "Re-run all jobs"): release that version instead of bumping again and skipping it.
-          if git("log", "-1", "--format=%s") == f"Bump version to {current}" and is_draft(f"v{current}"):
-              sha = git("rev-parse", "HEAD^")  # publish finds and reuses the bump commit after this
-              print(f"Resuming unpublished release v{current} (bump commit already pushed)")
-              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                  out.write(f"version={current}\ntag=v{current}\nsha={sha}\n")
-              raise SystemExit(0)
+          # An earlier run pushed its version bump but failed before publishing. Never bump past it
+          # (that would skip a version): on a re-run of that workflow ("Re-run all jobs"), resume it;
+          # otherwise stop and let a maintainer decide, rather than silently ignore the chosen bump.
+          bump_subject = f"Bump version to {current}"
+          if is_draft(f"v{current}") and bump_subject in git("log", "--format=%s").splitlines():
+              head_is_bump = git("log", "-1", "--format=%s") == bump_subject
+              if int(os.environ["RUN_ATTEMPT"]) > 1 and head_is_bump:
+                  sha = git("rev-parse", "HEAD^")  # publish finds and reuses the bump commit after this
+                  print(f"Resuming unpublished release v{current} (bump commit already pushed)")
+                  with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                      out.write(f"version={current}\ntag=v{current}\nsha={sha}\n")
+                  raise SystemExit(0)
+              raise SystemExit(
+                  f"v{current} was bumped on this branch but never published (a draft release exists). "
+                  f"Re-run the failed jobs of the original release run to finish it, or publish or delete "
+                  f"the v{current} draft by hand before starting a new release."
+              )
 
           bump = os.environ["BUMP"]
           if bump == "major":
@@ -161,9 +172,13 @@ jobs:
 
       - name: Create draft release
         run: |
-          # replace a draft left behind by an earlier failed attempt
-          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then
+          # replace a draft left behind by an earlier failed attempt, but never one written by a person
+          DRAFT=$(gh release view "$TAG" --json isDraft,author -q 'select(.isDraft) | .author.login' 2>/dev/null || true)
+          if [ "$DRAFT" = "github-actions[bot]" ]; then
             gh release delete "$TAG" --yes
+          elif [ -n "$DRAFT" ]; then
+            echo "::error::A draft release $TAG by $DRAFT already exists; publish or delete it first."
+            exit 1
           fi
           cat > notes.md << EOF
           ## Download
