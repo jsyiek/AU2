@@ -13,13 +13,25 @@ REPO_ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 with open(os.path.join(REPO_ROOT, "AU2", "__version__.py")) as f:
     VERSION = re.search(r'__version__ = "(.+?)"', f.read()).group(1)
 
-# Plugins are discovered at runtime, so PyInstaller can't see them by static analysis.
-hiddenimports = collect_submodules("AU2", filter=lambda name: not name.startswith("AU2.test"))
+# AU2's own modules and data files are collected by walking the source tree directly, rather than via
+# PyInstaller's collect_* helpers, which find nothing unless AU2 is pip-installed in the build environment.
+AU2_DIR = os.path.join(REPO_ROOT, "AU2")
+hiddenimports = []  # plugins are discovered at runtime, so PyInstaller can't see them by static analysis
+datas = []  # HTML templates etc.
+for dirpath, dirnames, filenames in os.walk(AU2_DIR):
+    rel_dir = os.path.relpath(dirpath, REPO_ROOT)
+    dirnames[:] = [d for d in dirnames if d not in ("test", "__pycache__")]
+    for filename in filenames:
+        if filename.endswith(".py"):
+            module = os.path.splitext(os.path.join(rel_dir, filename))[0].replace(os.sep, ".")
+            hiddenimports.append(module[: -len(".__init__")] if module.endswith(".__init__") else module)
+        elif not filename.startswith(".") and not filename.endswith((".pyc", ".pyo")):
+            datas.append((os.path.join(dirpath, filename), rel_dir))
+
 if sys.platform == "win32":
     # blessed (used by inquirer) loads its Windows terminal definitions dynamically
     hiddenimports += collect_submodules("jinxed")
 
-datas = collect_data_files("AU2", excludes=["**/.DS_Store", "test/**"])  # HTML templates
 datas += collect_data_files("pyvis")  # pyvis ships HTML/JS templates for the kill graph
 datas += copy_metadata("readchar")  # readchar (used by inquirer) reads its own version at import time
 

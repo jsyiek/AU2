@@ -3,9 +3,11 @@ name: Release AU2
 # Release flow:
 #   1. prepare: work out the new version number (nothing is committed yet)
 #   2. build:   build + smoke-test installers for every platform (build.yml)
-#   3. publish: only if every build succeeded, commit the version bump, then create the
-#               GitHub release with all installers, a source zip and SHA256 checksums attached.
-# A failed build therefore never leaves behind a version bump without a release.
+#   3. publish: only if every build succeeded: assemble every asset and create the release as a
+#               draft, then push the version bump, then publish the draft at the bump commit.
+# Everything that can fail happens before the bump is pushed, so a failure never leaves a version
+# bump without a release. Re-running a failed publish job is safe: it replaces a leftover draft and
+# reuses a bump commit that an earlier attempt already pushed.
 
 on:
   workflow_dispatch:
@@ -67,12 +69,14 @@ jobs:
           else:
               patch += 1
 
-          # Dedup: keep incrementing if the release already exists
+          # Dedup: keep incrementing if a published release already exists
+          # (a leftover draft from a failed run doesn't count: publish replaces it)
           while True:
               version = f"{major}.{minor}.{patch}"
               tag = f"v{version}"
-              result = subprocess.run(["gh", "release", "view", tag], capture_output=True, text=True)
-              if result.returncode != 0:
+              result = subprocess.run(["gh", "release", "view", tag, "--json", "isDraft", "-q", ".isDraft"],
+                                      capture_output=True, text=True)
+              if result.returncode != 0 or result.stdout.strip() == "true":
                   break
               print(f"Tag {tag} already exists, trying next...")
               if bump == "major":
@@ -108,22 +112,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0  # needed to look for a bump commit pushed by an earlier attempt
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Commit version bump
-        # Pushing fails (and so nothing is released) if the branch moved on since the build started.
-        run: |
-          sed -i "s/__version__ = \".*\"/__version__ = \"$VERSION\"/" AU2/__version__.py
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add AU2/__version__.py
-          git commit -m "Bump version to $VERSION"
-          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
-          echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Build source package
         # Kept as a fallback for platforms without an installer (requires Python 3.11+).
@@ -146,8 +140,12 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Create GitHub release
+      - name: Create draft release
         run: |
+          # replace a draft left behind by an earlier failed attempt
+          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete "$TAG" --yes
+          fi
           cat > notes.md << EOF
           ## Download
 
@@ -167,13 +165,36 @@ jobs:
           > On macOS, if AU2 "cannot be opened", go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
           EOF
+          gh release create "$TAG" release/* \
+            --draft \
+            --title "AU2 $TAG" \
+            --notes-file notes.md \
+            --generate-notes \
+            --target "${{ needs.prepare.outputs.sha }}"
+
+      - name: Commit version bump
+        # Pushing fails (and so nothing is published) if the branch moved on since the build started.
+        run: |
+          git fetch origin "$TARGET_BRANCH"
+          EXISTING=$(git log --format=%H --fixed-strings --grep="Bump version to $VERSION" \
+            "${{ needs.prepare.outputs.sha }}..FETCH_HEAD" | head -n 1)
+          if [ -n "$EXISTING" ]; then
+            echo "Bump commit $EXISTING was already pushed by an earlier attempt; reusing it."
+            echo "RELEASE_SHA=$EXISTING" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          sed -i "s/__version__ = \".*\"/__version__ = \"$VERSION\"/" AU2/__version__.py
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add AU2/__version__.py
+          git commit -m "Bump version to $VERSION"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        run: |
           LATEST_FLAG="--latest=false"
           if [ "$TARGET_BRANCH" = "master" ]; then
             LATEST_FLAG="--latest"
           fi
-          gh release create "$TAG" release/* \
-            --title "AU2 $TAG" \
-            --notes-file notes.md \
-            --generate-notes \
-            --target "$RELEASE_SHA" \
-            $LATEST_FLAG
+          gh release edit "$TAG" --draft=false --target "$RELEASE_SHA" $LATEST_FLAG

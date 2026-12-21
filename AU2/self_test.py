@@ -17,6 +17,13 @@ def run_self_test() -> int:
     for identifier in sorted(AVAILABLE_PLUGINS):
         print(f"  {identifier}")
 
+    # the interactive UI and its terminal library (blessed loads platform-specific modules dynamically);
+    # works without a real terminal, e.g. on a CI runner
+    import AU2.frontends.inquirer_cli  # noqa: F401
+    import blessed
+    blessed.Terminal()
+    print("Interactive UI imports OK")
+
     # optional dependencies used by the kill graph visualiser (ScoringPlugin)
     from pyvis.network import Network
     import lxml.html
