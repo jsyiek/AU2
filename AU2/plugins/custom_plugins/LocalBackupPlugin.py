@@ -30,15 +30,17 @@ class LocalBackupPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 identifier="local_backup_create_backup",
-                display_name="Backup -> Create Backup",
+                display_name="Create Local Backup",
                 ask=self.ask_backup,
-                answer=self.answer_backup
+                answer=self.answer_backup,
+                categories=("Backups",),
             ),
             Export(
                 identifier="local_backup_restore_backup",
-                display_name="Backup -> Restore Backup",
+                display_name="Restore Local Backup",
                 ask=self.ask_restore_backup,
-                answer=self.answer_restore_backup
+                answer=self.answer_restore_backup,
+                categories=("Backups",)
             )
         ]
 

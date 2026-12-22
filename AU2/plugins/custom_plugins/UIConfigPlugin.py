@@ -12,7 +12,7 @@ from AU2.html_components.MetaComponents.Searchable import Searchable
 from AU2.html_components.SimpleComponents.InputWithDropDown import InputWithDropDown
 from AU2.html_components.SimpleComponents.Label import Label
 from AU2.html_components.SimpleComponents.SelectorList import SelectorList
-from AU2.plugins.AbstractPlugin import AbstractPlugin, ConfigExport
+from AU2.plugins.AbstractPlugin import AbstractPlugin, Export
 from AU2.plugins.CorePlugin import registered_plugin
 
 
@@ -70,12 +70,13 @@ class UIConfigPlugin(AbstractPlugin):
 
         self.html_ids = {}
 
-        self.config_exports = [
-            ConfigExport(
+        self.exports = [
+            Export(
                 "uiconfig_toggle_changes",
-                "UI Config -> Toggle UI options",
+                "Toggle UI options",
                 self.ask_toggle_parameters,
-                self.answer_toggle_parameters
+                self.answer_toggle_parameters,
+                categories=("Misc. Config",),
             )
         ]
 

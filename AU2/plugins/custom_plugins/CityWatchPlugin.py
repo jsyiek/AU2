@@ -14,7 +14,7 @@ from AU2.html_components.SimpleComponents.LargeTextEntry import LargeTextEntry
 from AU2.html_components.SimpleComponents.SelectorList import SelectorList
 from AU2.html_components.SimpleComponents.HiddenTextbox import HiddenTextbox
 from AU2.html_components.SimpleComponents.NamedSmallTextbox import NamedSmallTextbox
-from AU2.plugins.AbstractPlugin import AbstractPlugin, ConfigExport, Export, NavbarEntry
+from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, NavbarEntry
 from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.constants import WEBPAGE_WRITE_LOCATION
 from AU2.plugins.util.CityWatchRankManager import DEFAULT_RANKS, CityWatchRankManager, DEFAULT_CITY_WATCH_RANK, AUTO_RANK_DEFAULT, \
@@ -74,31 +74,33 @@ class CityWatchPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "city_watch_plugin_assassin_to_city_watch",
-                "Assassin -> Resurrect as City Watch",
+                "Resurrect as City Watch",
                 self.ask_resurrect_as_city_watch,
                 self.answer_resurrect_as_city_watch,
-                (self.gather_dead_full_players,)
+                (self.gather_dead_full_players,),
+                categories=("Assassins", "City Watch"),
             ),
-        ]
-
-        self.config_exports = [
-            ConfigExport(
+            # 'config' exports
+            Export(
                 identifier="city_watch_plugin_set_ranks",
-                display_name="City Watch -> Set Ranks",
+                display_name="Set City Watch Ranks",
                 ask=self.ask_set_ranks,
-                answer=self.answer_set_ranks
+                answer=self.answer_set_ranks,
+                categories=("City Watch",),
             ),
-            ConfigExport(
+            Export(
                 identifier="city_watch_plugin_select_options",
-                display_name="City Watch -> Select Ranking options",
+                display_name="Select City Watch Ranking options",
                 ask=self.ask_select_options,
-                answer=self.answer_select_options
+                answer=self.answer_select_options,
+                categories=("City Watch",),
             ),
-            ConfigExport(
+            Export(
                 identifier="city_watch_plugin_set_special_ranks",
-                display_name="City Watch -> Set Umpire(s)/Commander(s) of the Watch",
+                display_name="Set Umpire(s)/Commander(s) of the Watch",
                 ask=self.ask_set_special_ranks,
-                answer=self.answer_set_special_ranks
+                answer=self.answer_set_special_ranks,
+                categories=("City Watch", "Assassins"),
             )
         ]
     # configs are only stored in database if changed; otherwise the hardcoded default configs are used.

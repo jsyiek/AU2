@@ -25,7 +25,7 @@ from AU2.html_components.SimpleComponents.InputWithDropDown import InputWithDrop
 from AU2.html_components.SimpleComponents.Label import Label
 from AU2.html_components.SimpleComponents.LargeTextEntry import LargeTextEntry
 from AU2.html_components.SimpleComponents.Table import Table
-from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, HookedExport, ConfigExport
+from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, HookedExport
 from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.constants import WEBPAGE_WRITE_LOCATION
 from AU2.plugins.util.DeathManager import DeathManager
@@ -141,50 +141,64 @@ class SRCFPlugin(AbstractPlugin):
         self.__exports = [
             Export(
                 "srcf_plugin_publish_pages",
-                "SRCF -> Upload database and PUBLISH PAGES",
+                "Upload database to SRCF and PUBLISH PAGES",
                 self.ask_ignore_lock,
-                self.answer_publish_pages
+                self.answer_publish_pages,
+                categories=("SRCF",),
             ),
             Export(
                 "srcf_plugin_request_lock",
-                "SRCF -> Request lock",
+                "Request lock on SRCF",
                 self.ask_ignore_lock,
-                self.answer_lock
+                self.answer_lock,
+                categories=("SRCF",),
             ),
             Export(
                 "srcf_plugin_remote_backup",
-                "SRCF -> Remote backup",
+                "Create remote backup on SRCF",
                 self.ask_backup,
-                self.answer_backup
+                self.answer_backup,
+                categories=("Backups", "SRCF"),
             ),
             Export(
                 "srcf_plugin_restore_backup",
-                "SRCF -> Restore remote backup",
+                "Restore remote backup on SRCF",
                 self.ask_restore_backup,
-                self.answer_restore_backup
+                self.answer_restore_backup,
+                categories=("Backups", "SRCF"),
             ),
             Export(
                 "srcf_plugin_manual_sync",
-                "SRCF -> Manual database sync",
+                "Manual database sync with SRCF",
                 self.ask_ignore_lock,
-                self.answer_manual_sync
+                self.answer_manual_sync,
+                categories=("SRCF",),
             ),
             Export(
                 identifier="SRCFPlugin_raw_page_edit",
-                display_name="SRCF -> Raw page editor",
+                display_name="Raw page editor",
                 ask=self.ask_raw_page_edit,
                 answer=self.answer_raw_page_edit,
                 options_functions=(self.options_raw_page_edit,),
-            )
+                categories=("SRCF",),
+            ),
+            Export(
+                "Enable Raw Page Editor",
+                "Enable Raw Page Editor",
+                self.ask_enable_raw_page_editor,
+                self.answer_enable_raw_page_editor,
+                categories=("Debug",),
+            ),
         ]
 
         self.hooked_exports = [
             HookedExport(
                 plugin_name=self.identifier,
                 identifier=self.identifier + "_email",
-                display_name="SRCF -> Upload database and SEND EMAILS",
+                display_name="Upload database to SRCF and SEND EMAILS",
                 producer=self.email_producer,
-                call_order=HookedExport.LAST
+                call_order=HookedExport.LAST,
+                categories=("SRCF",),
             )
         ]
 
@@ -206,15 +220,6 @@ class SRCFPlugin(AbstractPlugin):
         self.hooks = {
             "email": self.identifier + "_email"
         }
-
-        self.config_exports = [
-            ConfigExport(
-                "Enable Raw Page Editor",
-                "Enable Raw Page Editor",
-                self.ask_enable_raw_page_editor,
-                self.answer_enable_raw_page_editor
-            )
-        ]
 
     def ask_enable_raw_page_editor(self):
         def say(x, end="\n"):

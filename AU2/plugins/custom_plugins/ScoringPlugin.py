@@ -21,7 +21,7 @@ from AU2.html_components.SimpleComponents.SelectorList import SelectorList
 from AU2.html_components.SimpleComponents.Checkbox import Checkbox
 from AU2.html_components.SimpleComponents.InputWithDropDown import InputWithDropDown
 from AU2.html_components.SimpleComponents.OptionalIntegerEntry import OptionalIntegerEntry
-from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, ConfigExport, NavbarEntry
+from AU2.plugins.AbstractPlugin import AbstractPlugin, Export, NavbarEntry
 from AU2.plugins.CorePlugin import registered_plugin
 from AU2.plugins.constants import WEBPAGE_WRITE_LOCATION
 from AU2.plugins.util.ScoreManager import ScoreManager
@@ -291,44 +291,47 @@ class ScoringPlugin(AbstractPlugin):
         self.exports = [
             Export(
                 "scoring_set_bonuses",
-                "Scoring -> Set bonuses",
+                "Set bonus points",
                 self.ask_set_bonuses,
                 self.answer_set_bonuses,
-                (self.gather_assassins_and_bonuses,)
+                (self.gather_assassins_and_bonuses,),
+                categories=("Assassins", "Open Season"),
             ),
-        ]
-
-        self.config_exports = [
-            ConfigExport(
+            # 'config' exports
+            Export(
                 "scoring_start_open_season",
-                "Scoring -> Set Open Season start",
+                "Set Open Season start",
                 self.ask_start_open_season,
-                self.answer_start_open_season
+                self.answer_start_open_season,
+                categories=("Open Season",),
             ),
-            ConfigExport(
+            Export(
                 "scoring_set_formula",
-                "Scoring -> Set formula",
+                "Set Open Season scoring formula",
                 self.ask_set_formula,
-                self.answer_set_formula
+                self.answer_set_formula,
+                categories=("Open Season",),
             ),
-            ConfigExport(
+            Export(
                 "scoring_kill_graph_config",
-                "Scoring -> Configure kill graph visualiser",
+                "Configure kill graph visualiser",
                 self.ask_set_killtree_config,
                 self.answer_set_killtree_config,
+                categories=("Misc. Config",),
             ),
-            ConfigExport(
+            Export(
                 "scoring_duel_conditions",
-                "Scoring -> Set duel eligibility conditions",
+                "Set duel eligibility conditions",
                 self.ask_set_duel_conditions,
                 self.answer_set_duel_conditions,
+                categories=("Open Season",),
             ),
-            # TODO: move this to debug exports if that is implemented (as per https://github.com/jsyiek/AU2/issues/36)
-            ConfigExport(
+            Export(
                 "scoring_download_table_sort_js",
                 f"Download {TABLE_SORT_JS_FILENAME}",
                 self.ask_download_table_sort_js,
-                self.answer_download_table_sort_js
+                self.answer_download_table_sort_js,
+                categories=("Debug",),
             ),
         ]
 
