@@ -807,9 +807,7 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
             if split_scores:
                 date = e.datetime.date()
                 for (killer, victim) in e.kills:
-                    if not killer: # ignore thunderbolts
-                        continue
-                    if killer not in day_investers[date] and previous_kills[killer][victim] == 0:
+                    if killer and killer not in day_investers[date] and previous_kills[killer][victim] == 0:
                         to_invest = temp_scores[killer] * invest_prop
                         temp_scores[killer] -= to_invest
                         perm_scores[killer] += to_invest
