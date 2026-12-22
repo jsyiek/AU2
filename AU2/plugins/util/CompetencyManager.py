@@ -1,7 +1,7 @@
 import datetime
 
 from collections import defaultdict
-from typing import Optional, List
+from typing import List, Optional, Tuple
 
 from AU2.database.AssassinsDatabase import ASSASSINS_DATABASE
 from AU2.database.GenericStateDatabase import GENERIC_STATE_DATABASE
@@ -22,7 +22,7 @@ class CompetencyManager:
     def __init__(self, game_start: datetime.datetime):
         # from assassin ID to deadline
         self.deadlines = defaultdict(lambda: self.game_start + self.initial_competency_period)
-        self.inco_deaths: List[Assassin, Event] = []
+        self.inco_deaths: List[Tuple[Assassin, Event]] = []
         self.game_start = game_start
         self.initial_competency_period = datetime.timedelta(days=GENERIC_STATE_DATABASE.arb_int_state.get(ID_GAME_START, DEFAULT_START_COMPETENCY))
         self.activated = GENERIC_STATE_DATABASE.plugin_map.get("CompetencyPlugin", False)

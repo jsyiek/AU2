@@ -597,9 +597,9 @@ class CompetencyPlugin(AbstractPlugin):
                     "Comment" + " "*10)
         return [Table(deadlines, headings=headings)]
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, navbar_entries) -> List[HTMLComponent]:
         start_datetime: datetime.datetime = get_game_start()
-        limit = htmlResponse[self.html_ids["Datetime"]]
+        limit = html_response[self.html_ids["Datetime"]]
 
         competency_manager = CompetencyManager(start_datetime)
         death_manager = DeathManager()
@@ -642,7 +642,7 @@ class CompetencyPlugin(AbstractPlugin):
             )
 
         if inco_deaths:
-            inco_deaths.sort(key=lambda a: (a[0].college, a[0].real_name, a[1]))
+            inco_deaths.sort(key=lambda a: (a[0].college, a[0].real_name, a[1].datetime))
             rows = []
             for a, death_event in inco_deaths:
                 rows.append(
