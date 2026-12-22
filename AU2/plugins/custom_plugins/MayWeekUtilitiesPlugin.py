@@ -364,7 +364,6 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
             Label("[MAY WEEK] Enabled: " + ', '.join(self.gimmick_names[ident] for ident in gimmicks))
         ]
 
-
     def ask_enable_multiplier_team_sharing(self):
         return [
             Checkbox(
@@ -559,7 +558,7 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
 
     def render_event_summary(self, event: Event) -> List[AttributePairTableRow]:
         response = []
-        
+
         team_names = self.gsdb_get("Team Names", self.ps_defaults["Team Names"])
         team_str = self.get_cosmetic_name("Teams").capitalize()
         for i, (a_id, t_id) in enumerate(self.eps_get(event, "Team Changes", {}).items()):
@@ -808,7 +807,7 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
             if split_scores:
                 date = e.datetime.date()
                 for (killer, victim) in e.kills:
-                    if killer not in day_investers[date] and previous_kills[killer][victim] == 0:
+                    if killer and killer not in day_investers[date] and previous_kills[killer][victim] == 0:
                         to_invest = temp_scores[killer] * invest_prop
                         temp_scores[killer] -= to_invest
                         perm_scores[killer] += to_invest
@@ -819,21 +818,25 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
 
             for (killer, victim) in e.kills:
                 is_wanted = int(wanted_manager.is_player_wanted(victim, e.datetime))
-                is_as_team = int(teams_enabled and (killer, victim) in kills_made_as_team)
-                is_with_multiplier = multipliers_enabled and killer in multiplier_owners
-                if team_multiplier_sharing_enabled and not is_with_multiplier:
-                    # check whether the killer is in the same team as someone with a multiplier
-                    is_with_multiplier = any(memb in multiplier_owners for memb in team_to_members[member_to_team[killer]])
-                is_with_multiplier = int(is_with_multiplier)
-
                 V = temp_scores[victim]
 
-                point_deltas[killer] = point_deltas.get(killer, 0) + (
-                    V * b + B
-                    + is_wanted * (V * wb + Wb)
-                    + is_as_team * (V * t + T)
-                    + is_with_multiplier * (V * m + M)
-                ) * (pk ** previous_kills[killer][victim])
+                if killer:
+                    is_as_team = int(teams_enabled and (killer, victim) in kills_made_as_team)
+                    is_with_multiplier = multipliers_enabled and killer in multiplier_owners
+                    if team_multiplier_sharing_enabled and not is_with_multiplier:
+                        # check whether the killer is in the same team as someone with a multiplier
+                        is_with_multiplier = any(
+                            memb in multiplier_owners for memb in team_to_members[member_to_team[killer]])
+                    is_with_multiplier = int(is_with_multiplier)
+                    point_deltas[killer] = point_deltas.get(killer, 0) + (
+                        V * b + B
+                        + is_wanted * (V * wb + Wb)
+                        + is_as_team * (V * t + T)
+                        + is_with_multiplier * (V * m + M)
+                    ) * (pk ** previous_kills[killer][victim])
+
+                # we treat thunderbolts as any other kill from the perspective of the victim
+                # however, it is better to use BS points to apply penalties to players...
                 point_deltas[victim] = point_deltas.get(victim, 0) - (
                     V * d + D
                     + is_wanted * (V * wd + Wd)

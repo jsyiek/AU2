@@ -8,7 +8,7 @@ from AU2 import ROOT_DIR
 from AU2.database.AssassinsDatabase import ASSASSINS_DATABASE
 from AU2.database.EventsDatabase import EVENTS_DATABASE
 from AU2.database.GenericStateDatabase import GENERIC_STATE_DATABASE
-from AU2.database.model import Event, Assassin
+from AU2.database.model import Assassin, Event, Kill
 from AU2.html_components import HTMLComponent
 from AU2.html_components.DependentComponents.AssassinDependentIntegerEntry import AssassinDependentIntegerEntry
 from AU2.html_components.SimpleComponents.Checkbox import Checkbox
@@ -111,7 +111,8 @@ def get_active_players(death_manager: DeathManager) -> Set[str]:
     for e in EVENTS_DATABASE.events_chronologically():
         death_manager.add_event(e)
         for killer, _ in e.kills:
-            active_players.append(killer)
+            if killer:
+                active_players.append(killer)
         for player_id in e.pluginState.get("CompetencyPlugin", {}).get("attempts", []):
             active_players.append(player_id)
     return set(active_players)
@@ -175,7 +176,6 @@ class CompetencyPlugin(AbstractPlugin):
             "Attempts": self.identifier + "_attempts",
             "Gigabolt": self.identifier + "_gigabolt",
             "Headline": self.identifier + "_gigabolt_headline",
-            "Umpire": self.identifier + "_umpire",
             "Search": self.identifier + "_search",
             "First Incobash": self.identifier + "_first_incobash",
         }
@@ -266,13 +266,6 @@ class CompetencyPlugin(AbstractPlugin):
             options=available_assassins,
             defaults=[i for i in available_assassins if not i in active_players]
         ))
-        questions.append(InputWithDropDown(
-            title="Select the umpire, since someone needs to kill the selected players",
-            identifier=self.html_ids["Umpire"],
-            options=[i for i in ASSASSINS_DATABASE.get_identifiers() if ASSASSINS_DATABASE.get(i).is_city_watch],
-            selected=GENERIC_STATE_DATABASE.arb_state.get("CityWatchPlugin", {}).get("CityWatchPlugin_umpires", [""])[0]
-            # Will crash if there are no city watch to choose from
-        ))
         questions.append(DatetimeEntry(
             identifier=self.html_ids["Datetime"],
             title="Enter date/time of event")
@@ -287,17 +280,16 @@ class CompetencyPlugin(AbstractPlugin):
 
     def gigabolt_answer(self, htmlResponse):
         deaths = htmlResponse[self.html_ids['Gigabolt']]
-        umpire = htmlResponse[self.html_ids['Umpire']]
         # remove lines beginning with '#'
         headline = '\n'.join([i for i in htmlResponse[self.html_ids['Headline']].split('\n') if not i.startswith('#')])
         headline = headline.replace('[num_players]', str(len(deaths)))
         EVENTS_DATABASE.add(
             Event(
-                assassins={j: 0 for j in deaths} | {umpire: 0},
+                assassins={v: 0 for v in deaths},
                 datetime=htmlResponse[self.html_ids['Datetime']],
-                headline=headline or "Gigabolt",
+                headline=headline or "GIGABOLT",
                 reports={},
-                kills=[(umpire, j) for j in deaths],
+                kills=[Kill(None, v) for v in deaths],
                 pluginState={
                     "PageGeneratorPlugin": {"hidden_event": not headline},
                     self.identifier: {"is_gigabolt": True},

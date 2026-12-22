@@ -175,10 +175,12 @@ def generate_killtree_visualiser(events: List[Event],
         # ignore hidden events if so configured
         if e.pluginState.get("PageGeneratorPlugin", {}).get("hidden_event", False) and not include_hidden:
             continue
-        # ignore gigabolt kills if so configured
+        # ignore any old-style gigabolt kills if so configured (for backwards compatibility)
         if e.pluginState.get("CompetencyPlugin", {}).get("is_gigabolt", False) and not include_gigabolt:
             continue
-        for (_, victim) in e.kills:
+        for (killer, victim) in e.kills:
+            if not killer:  # ignore thunderbolts
+                continue
             if victim not in added_nodes:
                 victim_model = ASSASSINS_DATABASE.get(victim)
                 victim_searchable = f"{victim_model.all_pseudonyms(fn=lambda x: x)} ({victim_model.real_name})"
@@ -212,6 +214,8 @@ def generate_killtree_visualiser(events: List[Event],
         if e.pluginState.get("CompetencyPlugin", {}).get("is_gigabolt", False) and not include_gigabolt:
             continue
         for (killer, victim) in e.kills:
+            if not killer:  # ignore thunderbolts
+                continue
             killer_model = ASSASSINS_DATABASE.get(killer)
             killer_searchable = f"{killer_model.all_pseudonyms(fn=lambda x: x)} ({killer_model.real_name})"
             victim_model = ASSASSINS_DATABASE.get(victim)
@@ -385,6 +389,18 @@ class ScoringPlugin(AbstractPlugin):
         return [Label("[SCORING] Set bonus.")]
 
     def ask_set_killtree_config(self) -> List[HTMLComponent]:
+        # for backwards compatibility, we still offer config to hide events from the gigabolt as used in Mich 2026
+        # since we still mark gigabolts, we determine this by checking whether the gigabolt event has non-thunderbolt
+        # kills.
+        have_old_style_gigabolt = any(
+            bool(killer)
+            for e_kills in (
+                e.kills
+                for e in EVENTS_DATABASE.events.values()
+                if e.pluginState.get("CompetencyPlugin", {}).get("is_gigabolt", False)
+            ) for killer, _ in e_kills
+        )
+
         return [
             Label("For examples of the different node shapes, see "
                   "https://visjs.github.io/vis-network/examples/network/nodeStyles/shapes.html"),
@@ -397,11 +413,11 @@ class ScoringPlugin(AbstractPlugin):
                 ],
                 self.gsdb_get("Node Shape")
             ),
-            Checkbox(
+            *(Checkbox(
                 self.identifier + "_include_gigabolt",
                 "Include kills from the gigabolt?",
                 self.gsdb_get("Include Gigabolt?")
-            ),
+            ) for _ in range(have_old_style_gigabolt)),
             Checkbox(
                 self.identifier + "_include_hidden",
                 "Include kills from hidden events?",
@@ -416,8 +432,9 @@ class ScoringPlugin(AbstractPlugin):
 
     def answer_set_killtree_config(self, html_response) -> List[HTMLComponent]:
         self.gsdb_set("Node Shape", html_response[self.identifier + "_node_shape"])
-        self.gsdb_set("Include Gigabolt?", html_response[self.identifier + "_include_gigabolt"])
         self.gsdb_set("Include Hidden?", html_response[self.identifier + "_include_hidden"])
+        if self.identifier + "_include_gigabolt" in html_response:
+            self.gsdb_set("Include Gigabolt?", html_response[self.identifier + "_include_gigabolt"])
         self.gsdb_set("Graph Seed", html_response[self.identifier + "_graph_seed"])
         return [Label("[SCORING] Set kill graph config.")]
 
