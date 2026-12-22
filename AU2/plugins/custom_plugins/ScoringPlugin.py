@@ -648,11 +648,14 @@ class ScoringPlugin(AbstractPlugin):
         self.gsdb_set("Max Duellists", max_duellists)
         self.gsdb_set("Allow Inco Duellists?", allow_inco)
         self.gsdb_set("Points Requirement Type", pts_req_type)
-        if self.html_ids["% Points Requirement"] in html_response:
+
+        soft_force_duel = False  # if not set don't mention in explanation below
+        # note: we use this condition, rather than whether the respective responses are in html_response, because the
+        # way that inquirer_cli works means that if a user selects something other than None, enter a value for these,
+        # then ctrl-C backwards an select None, the values they entered will still be in html_response!
+        if pts_req_type != "none":
             pct_pts_req = html_response[self.html_ids["% Points Requirement"]]
             self.gsdb_set("% Points Requirement", pct_pts_req)
-        soft_force_duel = False  # if not set don't mention in explanation below
-        if self.html_ids["Soft-force Duel?"] in html_response:
             soft_force_duel = html_response[self.html_ids["Soft-force Duel?"]]
             self.gsdb_set("Soft-force Duel?", soft_force_duel)
 
