@@ -41,7 +41,7 @@ class DangerousExport(Export):
     Represents an export (typically for config) that shouldn't be used while a game is in progress.
     This is signalled to the user by colouring the option red.
     """
-    def __init__(self, identifier: str, display_name: str, ask, answer,
+    def __init__(self, identifier: str, *, display_name: str, ask, answer,
                  options_functions: Tuple[Callable[[...], List[Union[str, Tuple[str, Any]]]]] = tuple(),
                  danger_explanation: Callable[[], str] = lambda: DEFAULT_DCE_EXPLANATION,
                  categories: Collection[str] = ()):
