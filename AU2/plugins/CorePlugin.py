@@ -97,8 +97,8 @@ BOUNTY_PLUGINS = ("BountyNewsPlugin", "BountyPlugin")
 class CorePlugin(AbstractPlugin):
 
     PLUGIN_ENABLE_EXPORT: str = "core_plugin_config_update"
-    CONFIG_PARAMETER_EXPORT: str = "core_plugin_edit_config"
-    IRREMOVABLE_EXPORTS = [PLUGIN_ENABLE_EXPORT, CONFIG_PARAMETER_EXPORT]
+    HIDE_EXPORTS_EXPORT: str =  "core_plugin_suppress_exports"
+    IRREMOVABLE_EXPORTS = [PLUGIN_ENABLE_EXPORT, HIDE_EXPORTS_EXPORT]
 
     def __init__(self):
         super().__init__("CorePlugin")
@@ -152,7 +152,6 @@ class CorePlugin(AbstractPlugin):
 
         self.config_html_ids = {
             "Suppressed Exports": self.identifier + "_suppressed_exports",
-            "Pinned Exports": self.identifier + "_pinned_exports",
             "Plugins": self.identifier + "_plugins",
             "Setup Error": self.identifier + "_setup_error",
         }
@@ -533,7 +532,7 @@ class CorePlugin(AbstractPlugin):
         ]
 
     def get_export_categories(self,
-                              include_suppressed: bool = False) -> (Dict[str, Export | List[Export]], List[Export]):
+                              include_suppressed: bool = False) -> Tuple[Dict[str, Export | List[Export]], List[Export]]:
         """
         Returns a mapping export category -> list of exports, and a list of uncategorised exports, getting exports from
         all plugins, including hooked exports.
@@ -588,8 +587,7 @@ class CorePlugin(AbstractPlugin):
 
         suppressed_exports = GENERIC_STATE_DATABASE.arb_state.get("CorePlugin", {}).get("suppressed_exports", [])
         exports = [e for e in exports if include_suppressed or e.identifier not in suppressed_exports]
-        export_priorities = GENERIC_STATE_DATABASE.arb_state.get("CorePlugin", {}).get("export_priorities", {})
-        exports.sort(key=lambda e: (-export_priorities.get(e.identifier, 0), e.display_name))
+        exports.sort(key=lambda e: e.display_name.lower())
         return exports
 
     def ask_suppress_exports(self):

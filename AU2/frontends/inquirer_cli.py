@@ -61,6 +61,14 @@ from AU2.plugins.util.date_utils import get_now_dt, DATETIME_FORMAT
 from AU2.plugins.util.game import escape_format_braces, soft_escape
 
 
+def ANSI_colour_red(s: str) -> str:
+    """Wraps the string given as the argument in ANSI escape codes so that it is rendered red in the terminal.
+    Note that the second escape code is a 'reset' code that will remove all styling: ANSI codes do not support 'nesting'
+    like HTML. This should be fine for our purposes, however.
+    """
+    return f"\033[31m{s}\033[0m"
+
+
 def datetime_validator(_, current) -> bool:
     try:
         if current is None:
@@ -1062,7 +1070,7 @@ def main():
         options = [
             (f"{cat} >", cat) for cat, exps in sorted(categories.items(), key=lambda t: t[0])
         ] + [
-            (f"\033[31m{exp.display_name}\033[0m" if isinstance(exp, DangerousExport) and exp.danger_explanation()
+            (ANSI_colour_red(exp.display_name) if isinstance(exp, DangerousExport) and exp.danger_explanation()
              else exp.display_name,
              exp) for exp in uncategorised
         ]
@@ -1087,7 +1095,7 @@ def main():
             exports = categories[category]
             try:
                 choices = exit_option + [
-                    (f"\033[31m{e.display_name}\033[0m" if isinstance(e, DangerousExport) and e.danger_explanation()
+                    (ANSI_colour_red(e.display_name) if isinstance(e, DangerousExport) and e.danger_explanation()
                      else e.display_name,
                      e) for e in exports
                 ]
