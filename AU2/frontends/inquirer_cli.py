@@ -344,8 +344,6 @@ def render(html_component, dependency_context={}):
         if not assassins_mapping:
             return {html_component.identifier: [], "skip": True}
         assassins = list(assassins_mapping.keys())
-        if len(assassins) <= 1:
-            return {html_component.identifier: tuple(), "skip": True}
         q = [inquirer.Checkbox(
             name="q",
             message="Select players who DIED in this event",
@@ -358,7 +356,7 @@ def render(html_component, dependency_context={}):
             name=victim,
             message=f"Who killed {escape_format_braces(victim)}?",
             choices=[a for a in assassins if a != victim] + [("(Thunderbolt)", None)],
-            default=default_killers[victim],
+            default=default_killers.get(victim, ""),
         ) for victim in deaths]
         victim_killer_mapping = inquirer_prompt_with_abort(q)
         return {html_component.identifier: [Kill(killer, victim) for victim, killer in victim_killer_mapping.items()]}
