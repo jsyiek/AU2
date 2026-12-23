@@ -56,7 +56,7 @@ class BountyNewsPlugin(AbstractPlugin):
         e.pluginState.setdefault(self.identifier, {})["bounty"] = is_bounty
         return [Label("[BOUNTY NEWS] Success")]
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, data, pages) -> List[HTMLComponent]:
         # the chapter here doesn't actually do anything but we need *something* as a key
         BOUNTY_CHAPTER = Chapter("Bounties", BOUNTY_NEWS_NAVBAR_ENTRY)
         _, bounty_chapters = render_all_events(
@@ -64,17 +64,10 @@ class BountyNewsPlugin(AbstractPlugin):
             # to allow bounties to be set to appear only on the bounties page and not main news
             page_allocator=lambda e: BOUNTY_CHAPTER if e.pluginState.get(self.identifier, {}).get("bounty", False) else None
         )
-        bounty_content = "".join(bounty_chapters.get(BOUNTY_CHAPTER, ()))
-        if bounty_content:
-            navbar_entries.append(BOUNTY_NEWS_NAVBAR_ENTRY)
-        else:
-            bounty_content = "<p>Ah, no bounties yet.</p>"
+        bounty_content = "".join(bounty_chapters.get(BOUNTY_CHAPTER, ())) or "<p>Ah, no bounties yet.</p>"
 
-        with open(WEBPAGE_WRITE_LOCATION / BOUNTY_NEWS_NAVBAR_ENTRY.url, "w+", encoding="utf-8") as F:
-            F.write(
-                BOUNTIES_PAGE_TEMPLATE.format(
-                    CONTENT=bounty_content,
-                    YEAR=str(get_now_dt().year)
-                )
-            )
+        data.setdefault(self.identifier, {})["bounty_news"] = bounty_content
+
+        pages.append((BOUNTY_NEWS_NAVBAR_ENTRY, "bounty-news.html"))
+
         return [Label("[BOUNTY NEWS] Success!")]
