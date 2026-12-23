@@ -21,19 +21,64 @@
 	<!--Main Content--><h2>Player List</h2> 
 	<h3>Pseudonyms</h3> 
 	<table xmlns="" class="playerlist">
-		<!-- TODO: We should just have used jinja2 -->
-		<tr><th>Pseudonyms</th>{POINTS_HDR}{MULTIPLIER_COLUMN_HDR}{TEAM_COLUMN_HDR}</tr>
-		{PSEUDONYM_ROWS}
+		<tr>
+			<th>Pseudonyms</th>
+			{% if MayWeekUtilitiesPlugin.split_scores %}
+				{% for point_type in MayWeekUtilitiesPlugin.visible_point_types %}
+					<th>{{ MayWeekUtilitiesPlugin.get_cosmetic_name(MayWeekUtilitiesPlugin.point_type_names[point_type]) }}</th>
+				{% endfor %}
+			{% else %}
+				<th>{{ MayWeekUtilitiesPlugin.get_cosmetic_name("Points") }}</th>
+			{% endif %}
+			{% if MayWeekUtilitiesPlugin.multipliers_enabled %}<th>{{ MayWeekUtilitiesPlugin.get_cosmetic_name("Multiplier") }}</th>{% endif %}
+			{% if MayWeekUtilitiesPlugin.teams_enabled %}<th>{{ MayWeekUtilitiesPlugin.get_cosmetic_name("Teams") }}</th>{% endif %}
+		</tr>
+		{% for identifier, total_score in MayWeekUtilitiesPlugin.scores.total_points | dictsort(by='value', reverse=true) %}
+			{% set assassin = ASSASSINS_DATABASE.get(identifier) %}
+			{% set team_id = MayWeekUtilitiesPlugin.member_to_team[identifier] if MayWeekUtilitiesPlugin.teams_enabled else None %}
+			{% set team_colour_styling = { "style": 'background-color: ' + MayWeekUtilitiesPlugin.team_to_hex_colour[team_id] } if team_id != None else {} %}
+			<tr>
+				<td {{team_colour_styling | xmlattr}}>{{ assassin.all_pseudonyms() }}</td>
+				{% if MayWeekUtilitiesPlugin.split_scores %}
+					{% for point_type in MayWeekUtilitiesPlugin.visible_point_types %}
+						<td {{team_colour_styling | xmlattr}}>{{ MayWeekUtilitiesPlugin.scores[point_type][identifier] }}</td>
+					{% endfor %}
+				{% else %}
+					<td {{team_colour_styling | xmlattr}}>{{ total_score }}</td>
+				{% endif %}
+				{% if MayWeekUtilitiesPlugin.multipliers_enabled %}
+					<td {{team_colour_styling | xmlattr}}>
+						{%- if identifier in MayWeekUtilitiesPlugin.multiplier_beneficiaries -%}
+							Y
+						{%- endif -%}
+					</td>
+				{% endif %}
+				{% if MayWeekUtilitiesPlugin.teams_enabled %}
+					<td {{team_colour_styling | xmlattr}}>
+						{{ MayWeekUtilitiesPlugin.team_names.get(team_id, "") }}
+					</td>
+				{% endif %}
+			</tr>
+		{% endfor %}
 	</table>
 
 	<h3>Player names</h3> 
 	<table xmlns="" class="playerlist">  
 		<tr><th>Real Name</th><th>Player Type</th><th>Address</th><th>College</th><th>Water Status</th><th>Notes</th></tr>
-		{PLAYER_ROWS}
+		{% for assassin in ASSASSINS_DATABASE.get_filtered() | sort(attribute="real_name") %}
+			<tr>
+				<td>{{assassin.real_name}}</td>
+				<td>{% if assassin.is_city_watch -%} Casual {%- else -%} Full Player {%- endif %}</td>
+				<td>{{assassin.address}}</td>
+				<td>{{assassin.college}}</td>
+				<td>{{assassin.water_status}}</td>
+				<td>{{assassin.notes}}</td>
+			</tr>
+		{% endfor %}
 	</table>
 	
 	<div class="footer">
-		<h5>Assassins' Guild {YEAR}</h5>
+		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
 	</div>
 </div>
 </div>

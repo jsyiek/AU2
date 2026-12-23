@@ -40,20 +40,7 @@ HEX_COLS = [
     '#b7a020', '#637777', '#f28110'
 ]
 
-CREW_COLOR_TEMPLATE = 'style="background-color:{HEX}"'
-ENTRY_TEMPLATE = "<td {CREW_COLOR}>{VALUE}</td>"
-HDR_TEMPLATE = "<th>{HEADING}</th>"
-PLAYER_ROW_TEMPLATE = "<tr><td>{REAL_NAME}</td><td>{PLAYER_TYPE}</td><td>{ADDRESS}</td><td>{COLLEGE}</td><td>{WATER_STATUS}</td><td>{NOTES}</td></tr>"
-PSEUDONYM_ROW_TEMPLATE = ("<tr><td {CREW_COLOR}>{PSEUDONYM}</td>"
-                         "{POINTS_ENTRY}"
-                         "{MULTIPLIER_ENTRY}"
-                         "{TEAM_ENTRY}</tr>")
-
 MAYWEEK_PLAYERS_NAVBAR_ENTRY = NavbarEntry("mw-players.html", "Players", -2)
-
-MAYWEEK_PLAYERS_TEMPLATE_PATH = ROOT_DIR / "plugins" / "custom_plugins" / "html_templates" / "may_week_utils_players.html"
-with open(MAYWEEK_PLAYERS_TEMPLATE_PATH, "r", encoding="utf-8", errors="ignore") as F:
-    MAYWEEK_PLAYERS_TEMPLATE = F.read()
 
 MAYWEEK_NEWS_TEMPLATE_PATH = ROOT_DIR / "plugins" / "custom_plugins" / "html_templates" / "may_week_utils_news.html"
 with open(MAYWEEK_NEWS_TEMPLATE_PATH, "r", encoding="utf-8", errors="ignore") as F:
@@ -867,7 +854,7 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
 
         return temp_scores, perm_scores
 
-    def on_page_generate(self, htmlResponse, navbar_entries) -> List[HTMLComponent]:
+    def on_page_generate(self, html_response, data, pages) -> List[HTMLComponent]:
         """
         Generates player info page and may week news page.
 
@@ -906,75 +893,24 @@ class MayWeekUtilitiesPlugin(AbstractPlugin):
             for identifier in ASSASSINS_DATABASE.get_identifiers(include_hidden = False)
         }
 
-        pseudonym_rows = []
-        for (score, a_id) in sorted(((v, k) for (k, v) in scores.items()), reverse=True):
-            team_id = member_to_team[a_id]
-            crew_color = (CREW_COLOR_TEMPLATE.format(HEX=team_to_hex_col[team_id]) if team_id is not None else "")
-            team_entry = ENTRY_TEMPLATE.format(
-                VALUE=team_names[team_id] if team_id is not None else "",
-                CREW_COLOR=crew_color
-            ) if teams_enabled else ""
-            multiplier_entry = ENTRY_TEMPLATE.format(
-                VALUE="Y" if a_id in multiplier_beneficiaries else "",
-                CREW_COLOR=crew_color
-            ) if multipliers_enabled else ""
+        data.setdefault(self.identifier, {})["scores"] = {
+            "temp_points": temp_scores,
+            "perm_points": perm_scores,
+            "total_points": scores
+        }
+        data[self.identifier]["split_scores"] = split_scores
+        data[self.identifier]["visible_point_types"] = visible_point_types
+        data[self.identifier]["teams_enabled"] = teams_enabled
+        data[self.identifier]["member_to_team"] = member_to_team
+        data[self.identifier]["team_to_hex_colour"] = team_to_hex_col
+        data[self.identifier]["team_names"] = {ident: name for ident, name in enumerate(team_names)}
+        data[self.identifier]["multipliers_enabled"] = multipliers_enabled
+        data[self.identifier]["multiplier_beneficiaries"] = multiplier_beneficiaries
+        data[self.identifier]["get_cosmetic_name"] = self.get_cosmetic_name
+        data[self.identifier]["point_type_names"] = self.point_type_names
 
-            # if using temporary/permanent points, user can configure which of the three headings they want rendered in
-            # the player list.  e.g. in MW2024, only total + permanent points were shown, and not temporary points on
-            # their own
-            score_values = {
-                "temp_points": temp_scores[a_id],
-                "perm_points": perm_scores[a_id],
-                "total_points": score
-            }
-            points_entry = "".join(
-                ENTRY_TEMPLATE.format(CREW_COLOR=crew_color, VALUE=score_values[score_type])
-                for score_type in visible_point_types
-            ) if split_scores else ENTRY_TEMPLATE.format(CREW_COLOR=crew_color, VALUE=score)
 
-            assassin = ASSASSINS_DATABASE.get(a_id)
-            pseudonym_rows.append(
-                PSEUDONYM_ROW_TEMPLATE.format(
-                    CREW_COLOR=crew_color,
-                    PSEUDONYM=assassin.all_pseudonyms(),
-                    POINTS_ENTRY=points_entry,
-                    MULTIPLIER_ENTRY=multiplier_entry,
-                    TEAM_ENTRY=team_entry,
-                )
-            )
-
-        player_rows = []
-        for player in sorted(ASSASSINS_DATABASE.get_filtered(), key=lambda a: a.real_name.lower()):
-            player_rows.append(
-                PLAYER_ROW_TEMPLATE.format(
-                    REAL_NAME = player.real_name,
-                    PLAYER_TYPE = "Casual" if player.is_city_watch else "Full",
-                    ADDRESS = player.address,
-                    COLLEGE = player.college,
-                    WATER_STATUS = player.water_status,
-                    NOTES = player.notes
-                )
-            )
-
-        if player_rows or pseudonym_rows:
-            navbar_entries.append(MAYWEEK_PLAYERS_NAVBAR_ENTRY)
-
-        with open(WEBPAGE_WRITE_LOCATION / MAYWEEK_PLAYERS_NAVBAR_ENTRY.url, "w+", encoding="utf-8") as F:
-            F.write(MAYWEEK_PLAYERS_TEMPLATE.format(
-                PSEUDONYM_ROWS = "\n".join(pseudonym_rows),
-                PLAYER_ROWS = "\n".join(player_rows),
-                YEAR = get_now_dt().year,
-                MULTIPLIER_COLUMN_HDR = HDR_TEMPLATE.format(
-                    HEADING = self.get_cosmetic_name("Multiplier"),
-                ) if multipliers_enabled else "",
-                TEAM_COLUMN_HDR = HDR_TEMPLATE.format(
-                    HEADING = self.get_cosmetic_name("Teams")
-                ) if teams_enabled else "",
-                POINTS_HDR = "".join(
-                    HDR_TEMPLATE.format(HEADING = self.get_cosmetic_name(self.point_type_names[point_type]))
-                    for point_type in visible_point_types
-                ) if split_scores else HDR_TEMPLATE.format(HEADING = self.get_cosmetic_name("Points"))
-            ))
+        pages.append((MAYWEEK_PLAYERS_NAVBAR_ENTRY, "may_week_utils_players.html"))
 
         # may week news page
 
