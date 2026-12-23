@@ -1,66 +1,36 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
-<html xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa+Ink:wght@700&family=Roboto+Slab&display=swap" rel="stylesheet">
-	<link rel="stylesheet" type="text/css" href="newassassins.css">
- 	<link rel="shortcut icon" href="img/cloak3.png">
-	<script src="main.js"></script>
- 	<title>The Assassins' Guild</title>
-</head>
-<body>
-<div class="backgroundimg">
-<div class="wrapper">
+{% extends "base.html" %}
+{% block content %}
+<h2>Standings</h2>
 
-	<div w3-include-html="header.html"></div>
+{% set num_duellists = ScoringPlugin.duellists | length %}
+{% if num_duellists == 1 %}
+	<p>Our undisputed victor:</p>
+{% else %}
+	<p>Our {{num_duellists}} duellists:</p>
+{% endif %}
 
+{% macro player_table(players) %}
+	<table xmlns="" class="playerlist">
+	<tr><th>Real Name</th><th>College</th><th>Points</th></tr>
+	{% for assassin in players %}
+		<tr>
+			<td>{{assassin.real_name}}</td>
+			<td>{{assassin.college}}</td>
+			<td>{{ScoringPlugin.score_manager.get_score(assassin)}}</td>
+		</tr>
+	{% endfor %}
+</table>
+{% endmacro %}
 
-	<!--Main Content-->   <h2>Standings</h2>
+{{ player_table(ScoringPlugin.duellists) }}
 
-	{% set num_duellists = ScoringPlugin.duellists | length %}
+{% if ScoringPlugin.incos_excluded_from_duel %}
+	<p>Players excluded from the duel due to being inco:</p>
+	{{ player_table(ScoringPlugin.incos_excluded_from_duel) }}
+{% endif %}
 
-	{% if num_duellists == 1 %}
-		<p>Our undisputed victor:</p>
-	{% else %}
-		<p>Our {{num_duellists}} duellists:</p>
-	{% endif %}
-
-	{% macro player_table(players) %}
-		<table xmlns="" class="playerlist">
-  		<tr><th>Real Name</th><th>College</th><th>Points</th></tr>
-  		{% for assassin in players %}
-			<tr>
-				<td>{{assassin.real_name}}</td>
-				<td>{{assassin.college}}</td>
-				<td>{{ScoringPlugin.score_manager.get_score(assassin)}}</td>
-			</tr>
-		{% endfor %}
-	</table>
-	{% endmacro %}
-
-    {{ player_table(ScoringPlugin.duellists) }}
-
-	{% if ScoringPlugin.incos_excluded_from_duel %}
-		<p>Players excluded from the duel due to being inco:</p>
-		{{ player_table(ScoringPlugin.incos_excluded_from_duel) }}
-	{% endif %}
-
-	{% if ScoringPlugin.other_openseason_survivors %}
-		<p>The other players who survived Open Season:</p>
-		{{ player_table(ScoringPlugin.other_openseason_survivors) }}
-	{% endif %}
-
-<!--Footer-->
-	<div class="footer">
-		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
-	</div>
-</div>
-</div>
-
-<script>
-	includeHTML();
-</script>
-</body></html>
+{% if ScoringPlugin.other_openseason_survivors %}
+	<p>The other players who survived Open Season:</p>
+	{{ player_table(ScoringPlugin.other_openseason_survivors) }}
+{% endif %}
+{% endblock %}

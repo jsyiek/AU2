@@ -1,79 +1,50 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
-<html xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa+Ink:wght@700&family=Roboto+Slab&display=swap" rel="stylesheet">
-	<link rel="stylesheet" type="text/css" href="newassassins.css">
- 	<link rel="shortcut icon" href="img/cloak3.png">
-	<script src="main.js"></script>
- 	<title>The Assassins' Guild</title>
-</head>
-<body>
-<div class="backgroundimg">
-<div class="wrapper">
+{% extends "base.html" %}
+{% block content %}
+<h2>The City Watch</h2>
 
-	<div w3-include-html="header.html"></div>
-
-	<!--Main Content-->   <h2>The City Watch</h2>
-
-	{% if CityWatchPlugin.city_watch %}
-			<p xmlns="">
-    			Here is a list of members of our loyal city watch, charged with protecting Cambridge from murderers of innocents and people that annoy the all powerful Umpire:
-			</p>
-			<table xmlns="" class="playerlist">
-  				<tr>
-					<th>Rank</th>
-					<th>Pseudonym</th>
-					<th>Real Name</th>
-					<th>Email Address</th>
-					<th>College</th>
-					<th>Notes</th>
-					<th>Deaths</th>
-				</tr>
-				{# note: the ordering of the city watch in CityWatchPlugin.city_watch is descending order of rank #}
-				{% for assassin in CityWatchPlugin.city_watch %}
-					<tr>
-						<td>{{CityWatchPlugin.rank_manager.get_rank_name(assassin.identifier)}}</td>
-						<td>{{assassin.all_pseudonyms()}}</td>
-						<td>{{assassin.real_name}}</td>
-						<td>{{assassin.email}}</td>
-						<td>{{assassin.college}}</td>
-						<td>{{assassin.notes}}</td>
-						<td>
-							{% set death_events = CityWatchPlugin.death_manager.get_death_events(assassin) %}
-							{% if death_events %}
-								{{ death_events | length }} (
-								{%- for e in death_events -%}
-									{%- set event_url = CorePlugin.event_url(e) -%}
-									{%- if event_url %}<a href="{{event_url}}">{% endif -%}
-										{{- e.datetime.strftime("%d %b, %H:%M %p") -}}
-										{%- if not loop.last -%} ; <br /> {% endif -%}
-									{%- if event_url %}</a>{% endif -%}
-								{%- endfor -%}
-							)
-							{% else %}
-								&mdash;
-							{% endif %}
-						</td>
-					</tr>
-				{% endfor %}
-			</table>
-	{% else %}
-		<p xmlns="">The city watch is suspiciously understaffed at the moment.</p>
-	{% endif %}
-
-<!--Footer-->
-	<div class="footer">
-		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
-	</div>
-</div>
-</div>
-
-<script>
-	includeHTML();
-</script>
-</body>
-</html>
+{% if CityWatchPlugin.city_watch %}
+	<p xmlns="">
+		Here is a list of members of our loyal city watch, charged with protecting Cambridge from murderers of innocents and people that annoy the all powerful Umpire:
+	</p>
+	<table xmlns="" class="playerlist">
+		<tr>
+			<th>Rank</th>
+			<th>Pseudonym</th>
+			<th>Real Name</th>
+			<th>Email Address</th>
+			<th>College</th>
+			<th>Notes</th>
+			<th>Deaths</th>
+		</tr>
+		{# note: the ordering of the city watch in CityWatchPlugin.city_watch is descending order of rank #}
+		{% for assassin in CityWatchPlugin.city_watch %}
+			<tr>
+				<td>{{CityWatchPlugin.rank_manager.get_rank_name(assassin.identifier)}}</td>
+				<td>{{assassin.all_pseudonyms()}}</td>
+				<td>{{assassin.real_name}}</td>
+				<td>{{assassin.email}}</td>
+				<td>{{assassin.college}}</td>
+				<td>{{assassin.notes}}</td>
+				<td>
+					{% set death_events = CityWatchPlugin.death_manager.get_death_events(assassin) %}
+					{% if death_events %}
+						{{ death_events | length }} (
+						{%- for e in death_events -%}
+							{%- set event_url = CorePlugin.event_url(e) -%}
+							{%- if event_url %}<a href="{{event_url}}">{% endif -%}
+								{{- e.datetime.strftime("%d %b, %H:%M %p") -}}
+								{%- if not loop.last -%} ; <br /> {% endif -%}
+							{%- if event_url %}</a>{% endif -%}
+						{%- endfor -%}
+					)
+					{% else %}
+						&mdash;
+					{% endif %}
+				</td>
+			</tr>
+		{% endfor %}
+	</table>
+{% else %}
+	<p xmlns="">The city watch is suspiciously understaffed at the moment.</p>
+{% endif %}
+{% endblock %}

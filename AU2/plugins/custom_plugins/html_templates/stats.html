@@ -1,61 +1,31 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
-<html xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa+Ink:wght@700&family=Roboto+Slab&display=swap" rel="stylesheet">
-	<link rel="stylesheet" type="text/css" href="newassassins.css">
- 	<link rel="shortcut icon" href="img/cloak3.png">
-	<script src="main.js"></script>
-	<script src="{TABLE_SORT_JS_URL}"></script>
- 	<title>The Assassins' Guild</title>
-</head>
-<body>
-<div class="backgroundimg">
-<div class="wrapper">
+{% extends "base.html" %}
+{% block content %}
+<h2>End-of-Game Stats</h2>
 
-	<div w3-include-html="header.html"></div>
+{% if ScoringPlugin.killtree_path %}
+	<p>View a visualisation of the kill graph <a href="{{ScoringPlugin.killtree_path}}">here</a>.</p>
+{% endif %}
 
+{% if "Conkers Score" in ScoringPlugin.stat_columns %}
+	<p>Conkers score is calculated as the sum of the conkers scores of the people you killed plus the number of kills you made.</p>
+{% endif %}
 
-	<!--Main Content-->   <h2>End-of-Game Stats</h2>
+{% set sort_config_th = {'Died at': {'class': 'data-sort'}, 'Score': {'class': 'numeric-sort'}} %}
 
-	{% if ScoringPlugin.killtree_path %}
-		<p>View a visualisation of the kill graph <a href="{{ScoringPlugin.killtree_path}}">here</a>.</p>
-	{% endif %}
-
-	{% if "Conkers Score" in ScoringPlugin.stat_columns %}
-		<p>Conkers score is calculated as the sum of the conkers scores of the people you killed plus the number of kills you made.</p>
-	{% endif %}
-
-	{% set sort_config_th = {'Died at': {'class': 'data-sort'}, 'Score': {'class': 'numeric-sort'}} %}
-
-    <table xmlns="" class="playerlist table-sort table-arrows no-class-infer">
+<table xmlns="" class="playerlist table-sort table-arrows no-class-infer">
+	<tr>
+		{% for stat_name in ScoringPlugin.stat_columns %}
+			<th {{ sort_config_th.get(stat_name, {}) | xmlattr }}>{{stat_name}}</th>
+		{% endfor %}
+	</tr>
+	{% for player in ScoringPlugin.full_players_by_rank %}
 		<tr>
 			{% for stat_name in ScoringPlugin.stat_columns %}
-				<th {{ sort_config_th.get(stat_name, {}) | xmlattr }}>{{stat_name}}</th>
+				<td data-sort="{{ ScoringPlugin.get_stat_sort_value(player, stat_name) }}" >
+					{{ ScoringPlugin.player_stats[player.identifier][stat_name] | safe}}
+				</td>
 			{% endfor %}
 		</tr>
-		{% for player in ScoringPlugin.full_players_by_rank %}
-			<tr>
-				{% for stat_name in ScoringPlugin.stat_columns %}
-					<td data-sort="{{ ScoringPlugin.get_stat_sort_value(player, stat_name) }}" >
-						{{ ScoringPlugin.player_stats[player.identifier][stat_name] | safe}}
-					</td>
-				{% endfor %}
-			</tr>
-		{% endfor %}
-	</table>
-
-<!--Footer-->
-	<div class="footer">
-		<h5>Assassins' Guild {{CorePlugin.get_now_dt().year}}</h5>
-	</div>
-</div>
-</div>
-
-<script>
-	includeHTML();
-</script>
-</body></html>
+	{% endfor %}
+</table>
+{% endblock %}
